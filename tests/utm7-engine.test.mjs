@@ -327,3 +327,13 @@ test("only ad traffic counts; blank event column falls back to the event_id pref
   assert.equal(d.totals.checkouts, 1);
   assert.equal(d.totals.vslPlay, 1);
 });
+
+test("rows tagged as bots by the capture flow are ignored", () => {
+  const d = run([
+    row("page_view", 1),
+    row("initiate_checkout", 2, { user_agent: "Mozilla/5.0 [bot:meta-ip]" }),
+    row("page_view", 3, { user_agent: "Mozilla/5.0 [bot:headless]", event_id: "page_view_3__vid_bot_99999999" }),
+  ]);
+  assert.equal(d.totals.pageViews, 1);
+  assert.equal(d.totals.checkouts, 0);
+});

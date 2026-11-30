@@ -52,7 +52,9 @@ const isTest = (row) =>
   /diagnostico|qa_sem_venda|validacao_final/i.test(
     `${row.utm_source} ${row.utm_campaign} ${row.utm_content}`,
   ) ||
-  /tracking_test=1/.test(row.page_url ?? "");
+  /tracking_test=1/.test(row.page_url ?? "") ||
+  // Robôs (revisão da Meta etc.) marcados pelo fluxo de captura no user_agent.
+  /\[bot:[a-z-]+\]/.test(row.user_agent ?? "");
 const emptyMetrics = () => ({
   spend: 0,
   impressions: 0,
