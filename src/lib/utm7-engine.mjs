@@ -120,7 +120,16 @@ export function buildDashboard(sheet, catalog, request) {
   const ranges = sheet?.valueRanges ?? [];
   const rawTracking = sheetRows(ranges.find((r) => /^'?tracking'?\!/.test(r.range)));
   const rawSales = sheetRows(ranges.find((r) => /^'?vendas'?\!/.test(r.range)));
-  const tracking = rawTracking.filter((r) => !isTest(r));
+  // Algumas linhas chegam com a coluna "event" vazia; o nome também é o prefixo do event_id.
+  const eventName = (r) =>
+    r.event ||
+    String(r.event_id ?? "").match(
+      /^(page_view|initiate_checkout|vsl_(?:play|25|50|75|complete))_/,
+    )?.[1] ||
+    "";
+  const tracking = rawTracking
+    .map((r) => (r.event ? r : { ...r, event: eventName(r) }))
+    .filter((r) => !isTest(r));
   const sales = rawSales.filter((r) => !isTest(r));
   const report = catalog.report?.payload ?? null;
   const adsets = report?.adsets ?? [];
@@ -250,8 +259,14 @@ export function buildDashboard(sheet, catalog, request) {
   for (const r of tracking) {
     const offer = findOffer(r);
     if (!isSelected(offer)) continue;
-    const date = eventDate(r),
-      a = resolve(r);
+    const date = eventDate(r);
+    let a = resolve(r);
+    // Só conta quem veio de anúncio: IDs da Meta na UTM ou herdados da mesma sessão (click_id).
+    if (!a.ad_id && !a.campaign_id) {
+      const inherited = byClick.get(r.click_id);
+      if (!inherited) continue;
+      a = { campaign_id: inherited.campaign_id, adset_id: inherited.adset_id, ad_id: inherited.ad_id };
+    }
     if (!inPeriod(date) || !matches(a)) continue;
     if (r.event_id && eventIds.has(r.event_id)) continue;
     if (r.event_id) eventIds.add(r.event_id);

@@ -313,3 +313,17 @@ test("refund with blank optional fields retains the original offer attribution",
   assert.equal(d.totals.refunds, 1);
 });
 
+
+test("only ad traffic counts; blank event column falls back to the event_id prefix", () => {
+  const organic = { utm_campaign: "", utm_term: "", utm_content: "", click_id: "organic1" };
+  const d = run([
+    row("page_view", 1),
+    row("", 2, { event_id: "initiate_checkout_2__vid_browser_123456" }),
+    row("page_view", 3, { ...organic, event_id: "page_view_3__vid_other_9999999" }),
+    row("initiate_checkout", 4, { ...organic, event_id: "initiate_checkout_4__vid_other_9999999" }),
+    row("vsl_play", 5, { utm_campaign: "", utm_term: "", utm_content: "" }),
+  ]);
+  assert.equal(d.totals.pageViews, 1);
+  assert.equal(d.totals.checkouts, 1);
+  assert.equal(d.totals.vslPlay, 1);
+});
