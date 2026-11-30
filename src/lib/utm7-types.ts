@@ -49,6 +49,8 @@ export type Metrics = {
   cpm: number | null;
   roas: number | null;
   roi: number | null;
+  margin: number | null;
+  arpu: number | null;
   hookRate: number | null;
   lpRate: number | null;
   costLp: number | null;

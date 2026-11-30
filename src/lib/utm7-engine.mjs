@@ -86,7 +86,10 @@ const finishMetrics = (m) => ({
   ctr: ratio(m.clicks, m.impressions, 100),
   cpm: ratio(m.spend, m.impressions, 1000),
   roas: ratio(m.revenue, m.spend),
-  roi: ratio(m.revenue - m.fees - m.refundValue - m.productCost - m.spend, m.spend, 100),
+  // ROI no padrão de mercado (ex.: 1,5): retorno líquido ÷ investimento
+  roi: ratio(m.revenue - m.fees - m.refundValue - m.productCost, m.spend),
+  margin: ratio(m.revenue - m.fees - m.refundValue - m.productCost - m.spend, m.revenue - m.fees - m.refundValue, 100),
+  arpu: ratio(m.revenue - m.fees - m.refundValue, m.purchases),
   hookRate: ratio(m.video3s, m.impressions, 100),
   lpRate: ratio(m.visitors, m.clicks, 100),
   costLp: ratio(m.spend, m.visitors),

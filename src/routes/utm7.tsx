@@ -7,7 +7,9 @@ import {
   ArrowDown,
   ArrowUpRight,
   BarChart3,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   ChevronsUpDown,
   CircleHelp,
   Copy,
@@ -86,6 +88,8 @@ const pct = (n: number | null | undefined) =>
   n == null ? "—" : `${n.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 const decimal = (n: number | null | undefined) =>
   n == null ? "—" : n.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+const ratioFmt = (n: number | null | undefined) =>
+  n == null ? "—" : n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dayLabel = (s: string) => s.slice(8, 10) + "/" + s.slice(5, 7);
 const today = () =>
   new Intl.DateTimeFormat("en-CA", {
@@ -100,29 +104,109 @@ const shift = (date: string, days: number) => {
   return d.toISOString().slice(0, 10);
 };
 type Tab = "overview" | "campaigns" | "funnel" | "offers" | "settings";
-type OverviewLayoutMode = "chart-funnel" | "funnel-chart" | "funnel-top" | "chart-top";
-const overviewLayouts: { value: OverviewLayoutMode; label: string; description: string }[] = [
-  {
-    value: "chart-funnel",
-    label: "Lado a lado: gráfico à esquerda",
-    description: "Gráfico e funil na mesma linha.",
-  },
-  {
-    value: "funnel-chart",
-    label: "Lado a lado: funil à esquerda",
-    description: "Funil e gráfico na mesma linha.",
-  },
-  {
-    value: "funnel-top",
-    label: "Funil acima do gráfico",
-    description: "Cada card ocupa uma linha inteira.",
-  },
-  {
-    value: "chart-top",
-    label: "Gráfico acima do funil",
-    description: "Cada card ocupa uma linha inteira.",
-  },
+type BlockId = "chart" | "funnel" | "creatives" | "sales";
+type BlockPref = { id: BlockId; size: "half" | "full"; visible: boolean };
+const blockLabels: Record<BlockId, { label: string; description: string }> = {
+  chart: { label: "Receita × investimento", description: "Gráfico de evolução no período" },
+  funnel: { label: "Funil de conversão", description: "Da visita ao pagamento aprovado" },
+  creatives: { label: "Criativos em destaque", description: "Ranking por investimento" },
+  sales: { label: "Últimas vendas", description: "Pagamentos confirmados" },
+};
+const defaultBlocks: BlockPref[] = [
+  { id: "creatives", size: "half", visible: true },
+  { id: "funnel", size: "half", visible: true },
+  { id: "chart", size: "half", visible: true },
+  { id: "sales", size: "half", visible: true },
 ];
+const BLOCKS_KEY = "utm7:overview-blocks:v1";
+type KpiId =
+  | "revenue"
+  | "netRevenue"
+  | "spend"
+  | "profit"
+  | "roas"
+  | "roi"
+  | "margin"
+  | "cpa"
+  | "arpu"
+  | "purchases"
+  | "checkouts"
+  | "cpc"
+  | "ctr"
+  | "cpm";
+const kpiLabels: Record<KpiId, string> = {
+  revenue: "Faturamento bruto",
+  netRevenue: "Faturamento líquido",
+  spend: "Gastos com anúncios",
+  profit: "Lucro",
+  roas: "ROAS",
+  roi: "ROI",
+  margin: "Margem",
+  cpa: "CPA",
+  arpu: "ARPU",
+  purchases: "Vendas",
+  checkouts: "Iniciações de checkout",
+  cpc: "CPC",
+  ctr: "CTR",
+  cpm: "CPM",
+};
+const defaultKpis: { id: KpiId; visible: boolean }[] = (
+  ["revenue", "spend", "profit", "roas", "roi", "cpa", "netRevenue", "margin", "arpu", "purchases", "checkouts", "cpc", "ctr", "cpm"] as KpiId[]
+).map((id, i) => ({ id, visible: i < 6 }));
+const KPIS_KEY = "utm7:overview-kpis:v1";
+function loadKpis(raw: unknown) {
+  if (!Array.isArray(raw)) return defaultKpis;
+  const out: { id: KpiId; visible: boolean }[] = [];
+  for (const r of raw)
+    if (r && r.id in kpiLabels && !out.some((o) => o.id === r.id))
+      out.push({ id: r.id, visible: Boolean(r.visible) });
+  for (const d of defaultKpis) if (!out.some((o) => o.id === d.id)) out.push({ ...d, visible: false });
+  return out;
+}
+function kpiDefs(m: Metrics, hasMeta: boolean) {
+  const meta = (v: string) => (hasMeta ? v : "—");
+  const r2 = (n: number | null) =>
+    n == null ? "—" : n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const defs: Record<
+    KpiId,
+    { value: string; note: string; icon: React.ReactNode; accent?: "green" | "red" | "neutral" }
+  > = {
+    revenue: { value: money(m.revenue), note: `${integer(m.purchases)} pagamentos aprovados`, icon: <ShoppingBag />, accent: "green" },
+    netRevenue: { value: money(m.netRevenue), note: "Após taxas e estornos", icon: <ShoppingBag />, accent: "green" },
+    spend: { value: meta(money(m.spend)), note: "Fonte: Meta Ads", icon: <MousePointer2 /> },
+    profit: {
+      value: meta(money(m.profit)),
+      note: "Após mídia, taxas, estornos e custo",
+      icon: <TrendingUp />,
+      accent: hasMeta && m.profit < 0 ? "red" : "green",
+    },
+    roas: { value: meta(r2(m.roas)), note: "Faturamento bruto ÷ gastos", icon: <Target /> },
+    roi: {
+      value: meta(r2(m.roi)),
+      note: "Faturamento líquido ÷ gastos",
+      icon: <BarChart3 />,
+      accent: hasMeta && m.roi != null ? (m.roi >= 1 ? "green" : "red") : "neutral",
+    },
+    margin: { value: meta(pct(m.margin)), note: "Lucro ÷ faturamento líquido", icon: <TrendingUp /> },
+    cpa: { value: meta(money(m.cpa)), note: "Gastos ÷ vendas aprovadas", icon: <ShoppingBag /> },
+    arpu: { value: money(m.arpu), note: "Faturamento líquido ÷ vendas", icon: <ShoppingBag /> },
+    purchases: { value: integer(m.purchases), note: "Pagamentos aprovados", icon: <ShoppingBag /> },
+    checkouts: { value: integer(m.checkouts), note: "Cliques no botão da oferta", icon: <MousePointer2 /> },
+    cpc: { value: meta(money(m.cpc)), note: "Gastos ÷ cliques no link", icon: <MousePointer2 /> },
+    ctr: { value: meta(pct(m.ctr)), note: "Cliques no link ÷ impressões", icon: <Target /> },
+    cpm: { value: meta(money(m.cpm)), note: "Custo por mil impressões", icon: <BarChart3 /> },
+  };
+  return defs;
+}
+function loadBlocks(raw: unknown): BlockPref[] {
+  if (!Array.isArray(raw)) return defaultBlocks;
+  const out: BlockPref[] = [];
+  for (const r of raw)
+    if (r && r.id in blockLabels && !out.some((o) => o.id === r.id))
+      out.push({ id: r.id, size: r.size === "full" ? "full" : "half", visible: r.visible !== false });
+  for (const d of defaultBlocks) if (!out.some((o) => o.id === d.id)) out.push(d);
+  return out;
+}
 type Column = {
   key: keyof MetricRow;
   label: string;
@@ -154,13 +238,32 @@ const columns: Column[] = [
     help: "Investimento ÷ compras confirmadas.",
   },
   { key: "revenue", label: "Receita", format: money },
-  { key: "roas", label: "ROAS", format: (n) => (n == null ? "—" : decimal(n) + "x"), meta: true },
+  {
+    key: "roas",
+    label: "ROAS",
+    format: ratioFmt,
+    meta: true,
+    help: "Receita bruta ÷ investimento.",
+  },
   {
     key: "roi",
     label: "ROI",
+    format: ratioFmt,
+    meta: true,
+    help: "Receita líquida (após taxas, estornos e custo) ÷ investimento. Acima de 1 = lucro.",
+  },
+  {
+    key: "margin",
+    label: "Margem",
     format: pct,
     meta: true,
-    help: "Lucro estimado ÷ investimento × 100. Inclui taxas, estornos e custo cadastrado.",
+    help: "Lucro estimado ÷ receita líquida.",
+  },
+  {
+    key: "arpu",
+    label: "ARPU",
+    format: money,
+    help: "Receita líquida ÷ vendas aprovadas.",
   },
   { key: "impressions", label: "Impressões", format: integer, meta: true },
   { key: "cpm", label: "CPM", format: money, meta: true },
@@ -295,7 +398,47 @@ function Utm7() {
   const [budget, setBudget] = useState<MetricRow | null>(null),
     [saving, setSaving] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
-  const [overviewLayout, setOverviewLayout] = useState<OverviewLayoutMode>("chart-funnel");
+  const [blocks, setBlocksState] = useState<BlockPref[]>(defaultBlocks);
+  const [dragId, setDragId] = useState<BlockId | null>(null);
+  const [kpis, setKpisState] = useState(defaultKpis);
+  const [dragKpi, setDragKpi] = useState<KpiId | null>(null);
+  const setKpis = (next: typeof defaultKpis) => {
+    setKpisState(next);
+    try {
+      localStorage.setItem(KPIS_KEY, JSON.stringify(next));
+    } catch {}
+  };
+  const moveKpi = (id: KpiId, to: number) => {
+    const from = kpis.findIndex((k) => k.id === id);
+    if (from < 0 || to < 0 || to >= kpis.length || from === to) return;
+    const next = [...kpis];
+    const [item] = next.splice(from, 1);
+    next.splice(to, 0, item);
+    setKpis(next);
+  };
+  const setBlocks = (next: BlockPref[]) => {
+    setBlocksState(next);
+    try {
+      localStorage.setItem(BLOCKS_KEY, JSON.stringify(next));
+    } catch {}
+  };
+  const moveBlock = (id: BlockId, to: number) => {
+    const from = blocks.findIndex((b) => b.id === id);
+    if (from < 0 || to < 0 || to >= blocks.length || from === to) return;
+    const next = [...blocks];
+    const [item] = next.splice(from, 1);
+    next.splice(to, 0, item);
+    setBlocks(next);
+  };
+  const blockStyle = (id: BlockId): React.CSSProperties => {
+    const i = blocks.findIndex((b) => b.id === id);
+    const b = blocks[i];
+    return {
+      order: i,
+      gridColumn: b?.size === "full" ? "1 / -1" : undefined,
+      display: b && !b.visible ? "none" : undefined,
+    };
+  };
   const [layoutDialog, setLayoutDialog] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulk, setBulk] = useState<{
@@ -327,9 +470,8 @@ function Utm7() {
       );
       setTheme(localStorage.getItem("utm7:theme") === "light" ? "light" : "dark");
       setActiveOnly(localStorage.getItem("utm7:active-only") === "true");
-      const savedLayout = localStorage.getItem("utm7:overview-layout:v1");
-      if (overviewLayouts.some((o) => o.value === savedLayout))
-        setOverviewLayout(savedLayout as OverviewLayoutMode);
+      setKpisState(loadKpis(JSON.parse(localStorage.getItem(KPIS_KEY) || "null")));
+      setBlocksState(loadBlocks(JSON.parse(localStorage.getItem(BLOCKS_KEY) || "null")));
     } catch {}
   }, []);
   const allowed = Boolean(profile?.active && profile.is_admin);
@@ -796,47 +938,69 @@ function Utm7() {
               {tab === "overview" && (
                 <>
                   <div className="u-kpis">
-                    <Kpi
-                      label="Receita confirmada"
-                      value={money(m!.revenue)}
-                      note={`${integer(m!.purchases)} pagamentos aprovados`}
-                      icon={<ShoppingBag />}
-                      accent="green"
-                    />
-                    <Kpi
-                      label="Investimento"
-                      value={hasMeta ? money(m!.spend) : "—"}
-                      note="Fonte: Meta Ads"
-                      icon={<MousePointer2 />}
-                    />
-                    <Kpi
-                      label="Lucro estimado"
-                      value={hasMeta ? money(m!.profit) : "—"}
-                      note="Após mídia, taxas, estornos e custo"
-                      icon={<TrendingUp />}
-                      accent={hasMeta && m!.profit < 0 ? "red" : "green"}
-                    />
-                    <Kpi
-                      label="ROAS"
-                      value={hasMeta && m!.roas != null ? decimal(m!.roas) + "x" : "—"}
-                      note="Receita bruta ÷ investimento"
-                      icon={<Target />}
-                    />
-                    <Kpi
-                      label="Custo por compra"
-                      value={hasMeta ? money(m!.cpa) : "—"}
-                      note="Pagamentos aprovados no Sheets"
-                      icon={<ShoppingBag />}
-                    />
-                    <Kpi
-                      label="ROI"
-                      value={hasMeta ? pct(m!.roi) : "—"}
-                      note="Retorno sobre o investimento"
-                      icon={<BarChart3 />}
-                    />
+                    {kpis
+                      .filter((k) => k.visible)
+                      .map((k) => {
+                        const def = kpiDefs(m!, hasMeta)[k.id];
+                        return <Kpi key={k.id} label={kpiLabels[k.id]} {...def} />;
+                      })}
                   </div>
-                  <OverviewLayout layout={overviewLayout}>
-                    <section key="chart" className="u-panel u-chart-panel">
+                  <div className="u-chart-grid u-overview-grid">
+                    <section className="u-panel" style={blockStyle("creatives")}>
+                      <PanelTitle
+                        title="Criativos em destaque"
+                        sub="Comparação por investimento"
+                        action={
+                          <button
+                            className="u-text-button"
+                            onClick={() => {
+                              resetFilters();
+                              setLevel("ad");
+                              setTab("campaigns");
+                            }}
+                          >
+                            Ver anúncios
+                            <ArrowUpRight size={14} />
+                          </button>
+                        }
+                      />
+                      {data.tables.ad.filter((r) => r.id !== "unattributed").length ? (
+                        <div className="u-top-ads">
+                          {data.tables.ad
+                            .filter((r) => r.id !== "unattributed")
+                            .slice(0, 4)
+                            .map((r, i) => (
+                              <div key={r.id}>
+                                <span className="u-rank">{String(i + 1).padStart(2, "0")}</span>
+                                <div>
+                                  <strong>{r.name}</strong>
+                                  <small>
+                                    {integer(r.purchases)} compras · {integer(r.checkouts)} IC
+                                  </small>
+                                </div>
+                                <strong>{hasMeta ? money(r.spend) : "—"}</strong>
+                              </div>
+                            ))}
+                        </div>
+                      ) : (
+                        <Empty
+                          title="Seus criativos aparecerão aqui"
+                          text="Sincronize a Meta e vincule a campanha na oferta."
+                        />
+                      )}
+                    </section>
+                    <section className="u-panel" style={blockStyle("funnel")}>
+                      <PanelTitle
+                        title="Funil de conversão"
+                        sub="Da visita ao pagamento aprovado"
+                      />
+                      <MiniFunnel metrics={m!} hasMeta={hasMeta} />
+                      <button className="u-text-button" onClick={() => setTab("funnel")}>
+                        Explorar funil completo
+                        <ArrowUpRight size={15} />
+                      </button>
+                    </section>
+                    <section className="u-panel u-chart-panel" style={blockStyle("chart")}>
                       <PanelTitle
                         title="Receita × investimento"
                         sub="Acompanhe a evolução no período"
@@ -927,63 +1091,7 @@ function Utm7() {
                         </span>
                       </div>
                     </section>
-                    <section key="funnel" className="u-panel">
-                      <PanelTitle
-                        title="Funil de conversão"
-                        sub="Da visita ao pagamento aprovado"
-                      />
-                      <MiniFunnel metrics={m!} hasMeta={hasMeta} />
-                      <button className="u-text-button" onClick={() => setTab("funnel")}>
-                        Explorar funil completo
-                        <ArrowUpRight size={15} />
-                      </button>
-                    </section>
-                  </OverviewLayout>
-                  <div className="u-bottom-grid">
-                    <section className="u-panel">
-                      <PanelTitle
-                        title="Criativos em destaque"
-                        sub="Comparação por investimento"
-                        action={
-                          <button
-                            className="u-text-button"
-                            onClick={() => {
-                              resetFilters();
-                              setLevel("ad");
-                              setTab("campaigns");
-                            }}
-                          >
-                            Ver anúncios
-                            <ArrowUpRight size={14} />
-                          </button>
-                        }
-                      />
-                      {data.tables.ad.filter((r) => r.id !== "unattributed").length ? (
-                        <div className="u-top-ads">
-                          {data.tables.ad
-                            .filter((r) => r.id !== "unattributed")
-                            .slice(0, 4)
-                            .map((r, i) => (
-                              <div key={r.id}>
-                                <span className="u-rank">{String(i + 1).padStart(2, "0")}</span>
-                                <div>
-                                  <strong>{r.name}</strong>
-                                  <small>
-                                    {integer(r.purchases)} compras · {integer(r.checkouts)} IC
-                                  </small>
-                                </div>
-                                <strong>{hasMeta ? money(r.spend) : "—"}</strong>
-                              </div>
-                            ))}
-                        </div>
-                      ) : (
-                        <Empty
-                          title="Seus criativos aparecerão aqui"
-                          text="Sincronize a Meta e vincule a campanha na oferta."
-                        />
-                      )}
-                    </section>
-                    <section className="u-panel">
+                    <section className="u-panel" style={blockStyle("sales")}>
                       <PanelTitle title="Últimas vendas" sub="Pagamentos confirmados no período" />
                       {data.recentSales.length ? (
                         <div className="u-sales-list">
@@ -1213,7 +1321,7 @@ function Utm7() {
                                 key={c.key}
                                 className={
                                   c.key === "roi" && typeof r.roi === "number"
-                                    ? r.roi >= 0
+                                    ? r.roi >= 1
                                       ? "u-positive"
                                       : "u-negative"
                                     : ""
@@ -1618,35 +1726,125 @@ function Utm7() {
         <DialogContent data-u-theme={theme} className="u-dialog">
           <DialogTitle>Organizar painel</DialogTitle>
           <DialogDescription>
-            Escolha a posição do gráfico e do funil. Sua preferência fica salva neste navegador. No
-            celular, os cards ficam um abaixo do outro.
+            Arraste para reordenar, escolha o tamanho e quais blocos aparecem. Fica salvo neste
+            navegador. No celular, os blocos ficam um abaixo do outro.
           </DialogDescription>
-          <fieldset className="u-layout-options">
-            <legend className="sr-only">Disposição dos cards</legend>
-            {overviewLayouts.map((option) => (
-              <label
-                key={option.value}
-                className={overviewLayout === option.value ? "selected" : ""}
+          <h3 className="u-editor-heading">Cards de métricas</h3>
+          <ol className="u-block-editor u-kpi-editor">
+            {kpis.map((k, i) => (
+              <li
+                key={k.id}
+                draggable
+                onDragStart={() => setDragKpi(k.id)}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (dragKpi && dragKpi !== k.id) moveKpi(dragKpi, i);
+                }}
+                onDragEnd={() => setDragKpi(null)}
+                className={`${dragKpi === k.id ? "dragging" : ""} ${k.visible ? "" : "off"}`}
               >
-                <input
-                  type="radio"
-                  name="overview-layout"
-                  value={option.value}
-                  checked={overviewLayout === option.value}
-                  onChange={() => {
-                    setOverviewLayout(option.value);
-                    try {
-                      localStorage.setItem("utm7:overview-layout:v1", option.value);
-                    } catch {}
-                  }}
-                />
-                <span>
-                  <strong>{option.label}</strong>
-                  <small>{option.description}</small>
+                <GripVertical size={16} className="u-block-grip" aria-hidden />
+                <span className="u-block-name">
+                  <strong>{kpiLabels[k.id]}</strong>
                 </span>
-              </label>
+                <span className="u-block-controls">
+                  <button aria-label="Subir" disabled={i === 0} onClick={() => moveKpi(k.id, i - 1)}>
+                    <ChevronUp size={15} />
+                  </button>
+                  <button
+                    aria-label="Descer"
+                    disabled={i === kpis.length - 1}
+                    onClick={() => moveKpi(k.id, i + 1)}
+                  >
+                    <ChevronDown size={15} />
+                  </button>
+                  <label className="u-block-toggle">
+                    <input
+                      type="checkbox"
+                      checked={k.visible}
+                      onChange={(e) =>
+                        setKpis(kpis.map((x) => (x.id === k.id ? { ...x, visible: e.target.checked } : x)))
+                      }
+                    />
+                    Exibir
+                  </label>
+                </span>
+              </li>
             ))}
-          </fieldset>
+          </ol>
+          <h3 className="u-editor-heading">Blocos</h3>
+          <ol className="u-block-editor">
+            {blocks.map((b, i) => (
+              <li
+                key={b.id}
+                draggable
+                onDragStart={() => setDragId(b.id)}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (dragId && dragId !== b.id) moveBlock(dragId, i);
+                }}
+                onDragEnd={() => setDragId(null)}
+                className={`${dragId === b.id ? "dragging" : ""} ${b.visible ? "" : "off"}`}
+              >
+                <GripVertical size={16} className="u-block-grip" aria-hidden />
+                <span className="u-block-name">
+                  <strong>{blockLabels[b.id].label}</strong>
+                  <small>{blockLabels[b.id].description}</small>
+                </span>
+                <span className="u-block-controls">
+                  <button
+                    aria-label="Subir"
+                    disabled={i === 0}
+                    onClick={() => moveBlock(b.id, i - 1)}
+                  >
+                    <ChevronUp size={15} />
+                  </button>
+                  <button
+                    aria-label="Descer"
+                    disabled={i === blocks.length - 1}
+                    onClick={() => moveBlock(b.id, i + 1)}
+                  >
+                    <ChevronDown size={15} />
+                  </button>
+                  <select
+                    aria-label="Tamanho"
+                    value={b.size}
+                    onChange={(e) =>
+                      setBlocks(
+                        blocks.map((x) =>
+                          x.id === b.id ? { ...x, size: e.target.value as BlockPref["size"] } : x,
+                        ),
+                      )
+                    }
+                  >
+                    <option value="half">Metade</option>
+                    <option value="full">Largura total</option>
+                  </select>
+                  <label className="u-block-toggle">
+                    <input
+                      type="checkbox"
+                      checked={b.visible}
+                      onChange={(e) =>
+                        setBlocks(
+                          blocks.map((x) => (x.id === b.id ? { ...x, visible: e.target.checked } : x)),
+                        )
+                      }
+                    />
+                    Exibir
+                  </label>
+                </span>
+              </li>
+            ))}
+          </ol>
+          <button
+            className="u-text-button"
+            onClick={() => {
+              setBlocks(defaultBlocks);
+              setKpis(defaultKpis);
+            }}
+          >
+            Restaurar padrão
+          </button>
           <button className="u-button u-primary u-full" onClick={() => setLayoutDialog(false)}>
             Concluir organização
           </button>
@@ -1817,21 +2015,6 @@ function Utm7() {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
-  );
-}
-
-function OverviewLayout({
-  layout,
-  children,
-}: {
-  layout: OverviewLayoutMode;
-  children: React.ReactNode[];
-}) {
-  const reverse = layout === "funnel-chart" || layout === "funnel-top";
-  return (
-    <div className="u-chart-grid" data-overview-layout={layout}>
-      {reverse ? [...children].reverse() : children}
     </div>
   );
 }

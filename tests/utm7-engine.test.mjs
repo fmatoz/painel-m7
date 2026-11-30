@@ -229,7 +229,7 @@ test("CPA, link CTR, CPC, ROAS and ROI use source totals and actual fees", () =>
   assert.equal(d.totals.ctr, 2);
   assert.equal(d.totals.cpm, 10);
   assert.equal(d.totals.roas, 1.497);
-  assert.ok(Math.abs(d.totals.roi - 37.2) < 0.00001);
+  assert.ok(Math.abs(d.totals.roi - 1.372) < 0.00001);
   assert.equal(d.totals.hookRate, 20);
 });
 test("frequency uses the matching period and level instead of summing ad/daily frequency", () => {
