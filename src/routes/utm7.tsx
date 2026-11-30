@@ -1021,6 +1021,34 @@ function Utm7() {
                         <ArrowUpRight size={15} />
                       </button>
                     </section>
+                    <section className="u-panel" style={blockStyle("funnel")}>
+                      <PanelTitle
+                        title="Posicionamentos"
+                        sub="De onde vêm as visitas (utm_medium={{placement}})"
+                      />
+                      {data.placements?.length ? (
+                        <div className="u-top-ads">
+                          {data.placements.slice(0, 8).map((p, i) => (
+                            <div key={p.name}>
+                              <span className="u-rank">{String(i + 1).padStart(2, "0")}</span>
+                              <div>
+                                <strong>{p.name}</strong>
+                                <small>
+                                  {integer(p.pageViews)} visitas · {integer(p.checkouts)} IC ·{" "}
+                                  {integer(p.purchases)} compras
+                                </small>
+                              </div>
+                              <strong>{money(p.revenue)}</strong>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <Empty
+                          title="Sem posicionamento ainda"
+                          text="Use o novo código de Parâmetros de URL nos anúncios (Configurações)."
+                        />
+                      )}
+                    </section>
                     <section className="u-panel u-chart-panel" style={blockStyle("chart")}>
                       <PanelTitle
                         title="Receita × investimento"
@@ -1673,7 +1701,7 @@ function Utm7() {
                     <div className="u-code">
                       <code>
                         utm_source={"{{site_source_name}}"}
-                        &amp;utm_medium=paid_social&amp;utm_campaign={"{{campaign.id}}"}
+                        &amp;utm_medium={"{{placement}}"}&amp;utm_campaign={"{{campaign.id}}"}
                         &amp;utm_term={"{{adset.id}}"}&amp;utm_content={"{{ad.id}}"}
                       </code>
                       <button
@@ -1681,7 +1709,7 @@ function Utm7() {
                         onClick={async () => {
                           try {
                             await navigator.clipboard.writeText(
-                              "utm_source={{site_source_name}}&utm_medium=paid_social&utm_campaign={{campaign.id}}&utm_term={{adset.id}}&utm_content={{ad.id}}",
+                              "utm_source={{site_source_name}}&utm_medium={{placement}}&utm_campaign={{campaign.id}}&utm_term={{adset.id}}&utm_content={{ad.id}}",
                             );
                             toast.success("UTMs copiadas.");
                           } catch {

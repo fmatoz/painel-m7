@@ -105,6 +105,14 @@ const finishMetrics = (m) => ({
   averageTicket: ratio(m.revenue, m.purchases),
 });
 
+const GENERIC_MEDIUM = /^(paid_social|paid|cpc|social|ads?|facebook|instagram|fb|ig|\{\{placement\}\})$/i;
+/** Nome legível do posicionamento vindo de utm_medium={{placement}}; vazio se for genérico. */
+export function placementOf(row) {
+  const raw = String(row?.utm_medium ?? "").trim();
+  if (!raw || GENERIC_MEDIUM.test(raw)) return "";
+  return raw.replace(/_/g, " ").replace(/\s+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 /** Aggregates private source rows. No customer identifiers leave this function. */
 export function buildDashboard(sheet, catalog, request) {
   const offers = catalog.offers ?? [];
@@ -246,8 +254,17 @@ export function buildDashboard(sheet, catalog, request) {
   for (const r of tracking)
     if (r.click_id) {
       const a = resolve(r);
-      if (a.ad_id || a.campaign_id) byClick.set(r.click_id, { ...a, offer: findOffer(r) });
+      if (a.ad_id || a.campaign_id)
+        byClick.set(r.click_id, { ...a, offer: findOffer(r), placement: placementOf(r) });
     }
+  // Posicionamento vem de utm_medium={{placement}} (ex.: Instagram_Reels).
+  const placements = new Map();
+  const place = (name, field, value = 1) => {
+    if (!name) return;
+    if (!placements.has(name))
+      placements.set(name, { name, pageViews: 0, checkouts: 0, purchases: 0, revenue: 0 });
+    placements.get(name)[field] += value;
+  };
   let unidentifiable = 0,
     unattributedCheckouts = 0;
   const eventIds = new Set();
@@ -274,14 +291,17 @@ export function buildDashboard(sheet, catalog, request) {
     if (r.event_id) eventIds.add(r.event_id);
     const browser = String(r.event_id).match(/__vid_([A-Za-z0-9_-]{8,100})$/)?.[1];
     const identity = browser || r.click_id || r.event_id;
+    const placement = placementOf(r) || byClick.get(r.click_id)?.placement || "";
     if (r.event === "page_view") {
       add("pageViews", 1, date, a);
+      place(placement, "pageViews");
       if (browser) add("visitors", 1, date, a, `${offer.id}:${date}:${browser}`);
       else unidentifiable++;
     }
     if (r.event === "initiate_checkout" && identity) {
       const key = `${offer.id}:${date}:${identity}`;
       if (!a.ad_id && !unique.checkouts.has(key)) unattributedCheckouts++;
+      if (!unique.checkouts.has(key)) place(placement, "checkouts");
       add("checkouts", 1, date, a, key);
     }
     if (vslFields[r.event] && identity)
@@ -350,6 +370,9 @@ export function buildDashboard(sheet, catalog, request) {
     if (!isSelected(offer) || !inPeriod(date) || !matches(a)) continue;
     add("purchases", 1, date, a);
     add("revenue", number(r.value_gross), date, a);
+    const salePlacement = placementOf(r) || byClick.get(r.click_id)?.placement || "";
+    place(salePlacement, "purchases");
+    place(salePlacement, "revenue", number(r.value_gross));
     add("fees", number(r.fee_value), date, a);
     add("productCost", number(offer.cost_per_sale), date, a);
     if (!a.ad_id) unattributedPurchases++;
@@ -420,6 +443,9 @@ export function buildDashboard(sheet, catalog, request) {
     totals: finishMetrics(totals),
     daily: [...daily.values()].map(finishMetrics),
     tables: views,
+    placements: [...placements.values()].sort(
+      (a, b) => b.purchases - a.purchases || b.checkouts - a.checkouts || b.pageViews - a.pageViews,
+    ),
     recentSales: recent
       .sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp)))
       .slice(0, 8),

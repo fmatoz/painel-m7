@@ -82,6 +82,13 @@ export type DashboardData = {
   totals: Metrics;
   daily: (Metrics & { date: string })[];
   tables: Record<Level, MetricRow[]>;
+  placements?: {
+    name: string;
+    pageViews: number;
+    checkouts: number;
+    purchases: number;
+    revenue: number;
+  }[];
   campaignIds: string[];
   recentSales: {
     date: string;

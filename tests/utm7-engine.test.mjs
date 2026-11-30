@@ -337,3 +337,12 @@ test("rows tagged as bots by the capture flow are ignored", () => {
   assert.equal(d.totals.pageViews, 1);
   assert.equal(d.totals.checkouts, 0);
 });
+
+test("placementOf reads utm_medium placement and ignores generic values", async () => {
+  const { placementOf } = await import("../src/lib/utm7-engine.mjs");
+  assert.equal(placementOf({ utm_medium: "Instagram_Reels" }), "Instagram Reels");
+  assert.equal(placementOf({ utm_medium: "facebook_mobile_feed" }), "Facebook Mobile Feed");
+  assert.equal(placementOf({ utm_medium: "paid_social" }), "");
+  assert.equal(placementOf({ utm_medium: "{{placement}}" }), "");
+  assert.equal(placementOf({}), "");
+});
