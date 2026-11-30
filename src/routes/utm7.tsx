@@ -22,6 +22,8 @@ import {
   Loader2,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   MousePointer2,
   Moon,
   Sun,
@@ -399,6 +401,7 @@ function Utm7() {
   const [budget, setBudget] = useState<MetricRow | null>(null),
     [saving, setSaving] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const [blocks, setBlocksState] = useState<BlockPref[]>(defaultBlocks);
   const [dragId, setDragId] = useState<BlockId | null>(null);
   const [kpis, setKpisState] = useState(defaultKpis);
@@ -471,6 +474,7 @@ function Utm7() {
       );
       setTheme(localStorage.getItem("utm7:theme") === "light" ? "light" : "dark");
       setActiveOnly(localStorage.getItem("utm7:active-only") === "true");
+      setCollapsed(localStorage.getItem("utm7:sidebar-collapsed") === "true");
       setKpisState(loadKpis(JSON.parse(localStorage.getItem(KPIS_KEY) || "null")));
       setBlocksState(loadBlocks(JSON.parse(localStorage.getItem(BLOCKS_KEY) || "null")));
     } catch {}
@@ -667,22 +671,31 @@ function Utm7() {
       </div>
     );
   return (
-    <div className="utm7-app" data-u-theme={theme}>
+    <div className={`utm7-app ${collapsed ? "u-collapsed" : ""}`} data-u-theme={theme}>
       {menu && (
         <button className="u-overlay" aria-label="Fechar menu" onClick={() => setMenu(false)} />
       )}
       <aside className={`u-sidebar ${menu ? "u-open" : ""}`}>
-        <a href="/utm7" className="u-brand">
-          <span>
-            utm<span>7</span>
-          </span>
-        </a>
-        <div className="u-workspace">
-          <span className="u-workspace-avatar">M7</span>
-          <div>
-            Meu workspace<small>Infoprodutos</small>
-          </div>
-          <ChevronsUpDown size={15} />
+        <div className="u-brand-row">
+          <a href="/utm7" className="u-brand">
+            <span>
+              utm<span>7</span>
+            </span>
+          </a>
+          <button
+            className="u-collapse-toggle"
+            aria-label={collapsed ? "Expandir menu" : "Recolher menu"}
+            title={collapsed ? "Expandir menu" : "Recolher menu"}
+            onClick={() => {
+              const next = !collapsed;
+              setCollapsed(next);
+              try {
+                localStorage.setItem("utm7:sidebar-collapsed", String(next));
+              } catch {}
+            }}
+          >
+            {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+          </button>
         </div>
         <span className="u-nav-label">PRINCIPAL</span>
         <nav>
@@ -694,9 +707,10 @@ function Utm7() {
                 setMenu(false);
               }}
               className={tab === n.id ? "active" : ""}
+              title={collapsed ? n.label : undefined}
             >
               <n.icon size={19} />
-              {n.label}
+              <span className="u-nav-text">{n.label}</span>
               {n.id === "offers" && <span className="u-count">{data?.offers.length ?? "—"}</span>}
             </button>
           ))}
@@ -710,14 +724,17 @@ function Utm7() {
           </p>
         </div>
         <div className="u-sidebar-bottom">
-          <a href="/inicio">
+          <a href="/inicio" title={collapsed ? "Voltar ao Painel M7" : undefined}>
             <ArrowLeft size={17} />
-            Voltar ao Painel M7
-            <ArrowUpRight size={15} />
+            <span className="u-nav-text">Voltar ao Painel M7</span>
+            <ArrowUpRight size={15} className="u-nav-text" />
           </a>
-          <button onClick={() => setShowHelp(true)}>
+          <button
+            onClick={() => setShowHelp(true)}
+            title={collapsed ? "Como ler os números" : undefined}
+          >
             <CircleHelp size={17} />
-            Como ler os números
+            <span className="u-nav-text">Como ler os números</span>
           </button>
           <div className="u-user">
             <span>{(profile?.full_name || "Felipe").slice(0, 1)}</span>

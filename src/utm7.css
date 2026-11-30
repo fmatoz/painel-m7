@@ -2637,3 +2637,69 @@ body:has(.utm7-app[data-u-theme="dark"]) [data-sonner-toast][data-type="error"] 
 .u-kpi-editor li {
   padding: 7px 12px;
 }
+
+/* Menu lateral recolhível */
+.u-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 33px;
+}
+.u-brand-row .u-brand {
+  margin-bottom: 0;
+}
+.u-collapse-toggle {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: var(--u-muted);
+  flex: none;
+}
+.u-collapse-toggle:hover {
+  background: var(--u-surface);
+  color: var(--u-ink);
+}
+.u-sidebar,
+.u-main {
+  transition: width 0.18s, margin-left 0.18s, padding 0.18s;
+}
+@media (min-width: 701px) {
+  .u-collapsed .u-sidebar {
+    width: 72px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .u-collapsed .u-main {
+    margin-left: 72px;
+  }
+  .u-collapsed .u-brand,
+  .u-collapsed .u-nav-label,
+  .u-collapsed .u-nav-text,
+  .u-collapsed .u-count,
+  .u-collapsed .u-sidebar-note,
+  .u-collapsed .u-user > div {
+    display: none;
+  }
+  .u-collapsed .u-brand-row {
+    justify-content: center;
+  }
+  .u-collapsed .u-sidebar nav button,
+  .u-collapsed .u-sidebar-bottom > a,
+  .u-collapsed .u-sidebar-bottom > button {
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .u-collapsed .u-user {
+    flex-direction: column;
+    gap: 8px;
+  }
+}
+@media (max-width: 700px) {
+  .u-collapse-toggle {
+    display: none;
+  }
+}
