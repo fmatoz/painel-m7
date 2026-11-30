@@ -20,3 +20,4 @@ export function filterMetricRows(
 export function summarizeMetricRows(
   rows: MetricRow[],
 ): Metrics & { budgetMinor: number; frequency: null; status: string };
+export function normalizeDashboard<T>(data: T): T;

@@ -57,6 +57,7 @@ import {
   moveColumn,
   filterMetricRows,
   summarizeMetricRows,
+  normalizeDashboard,
   type ColumnPreferences,
 } from "@/lib/utm7-view.mjs";
 import type {
@@ -492,7 +493,10 @@ function Utm7() {
   const query = useQuery({
     queryKey: ["utm7", user?.id, params],
     enabled: Boolean(session && allowed && validDates),
-    queryFn: () => utm7Api<DashboardData>({ action: "dashboard", ...params }),
+    queryFn: async () =>
+      normalizeDashboard(
+        await utm7Api<DashboardData>({ action: "dashboard", ...params }),
+      ) as DashboardData,
     refetchInterval: 60000,
     retry: 1,
   });

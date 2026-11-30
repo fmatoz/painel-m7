@@ -118,3 +118,29 @@ export function summarizeMetricRows(rows) {
   };
 }
 
+
+/** Recalcula ROI (padrão 1,50), margem e ARPU no cliente, independente da versão do servidor. */
+export function withReturnMetrics(row) {
+  if (!row || typeof row !== "object") return row;
+  const n = (k) => Number(row[k]) || 0;
+  const net = n("revenue") - n("fees") - n("refundValue");
+  const profit = net - n("productCost") - n("spend");
+  return {
+    ...row,
+    roi: n("spend") > 0 ? (net - n("productCost")) / n("spend") : null,
+    margin: net > 0 ? (profit / net) * 100 : null,
+    arpu: n("purchases") > 0 ? net / n("purchases") : null,
+  };
+}
+export function normalizeDashboard(data) {
+  if (!data) return data;
+  const tables = data.tables
+    ? Object.fromEntries(
+        Object.entries(data.tables).map(([k, rows]) => [
+          k,
+          Array.isArray(rows) ? rows.map(withReturnMetrics) : rows,
+        ]),
+      )
+    : data.tables;
+  return { ...data, totals: withReturnMetrics(data.totals), tables };
+}
