@@ -381,10 +381,16 @@ function Utm7() {
   const [campaignId, setCampaignId] = useState(""),
     [adsetId, setAdsetId] = useState(""),
     [search, setSearch] = useState("");
-  const [sort, setSort] = useState<{ key: keyof MetricRow; direction: number }>({
+  const [sort, setSortState] = useState<{ key: keyof MetricRow; direction: number }>({
     key: "spend",
     direction: -1,
   });
+  const setSort = (next: { key: keyof MetricRow; direction: number }) => {
+    setSortState(next);
+    try {
+      localStorage.setItem("utm7:sort:v1", JSON.stringify(next));
+    } catch {}
+  };
   const [columnPrefs, setColumnPrefs] = useState<ColumnPreferences>(() =>
     columnPreferences(
       null,
@@ -444,7 +450,19 @@ function Utm7() {
     };
   };
   const [layoutDialog, setLayoutDialog] = useState(false);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [selections, setSelections] = useState<Record<Level, Set<string>>>({
+    campaign: new Set(),
+    adset: new Set(),
+    ad: new Set(),
+  });
+  const selected = selections[level];
+  const setSelected = (next: Set<string> | ((prev: Set<string>) => Set<string>)) =>
+    setSelections((all) => ({
+      ...all,
+      [level]: typeof next === "function" ? next(all[level]) : next,
+    }));
+  const clearAllSelections = () =>
+    setSelections({ campaign: new Set(), adset: new Set(), ad: new Set() });
   const [bulk, setBulk] = useState<{
     action: "budget" | "ACTIVE" | "PAUSED";
     rows: MetricRow[];
@@ -453,8 +471,8 @@ function Utm7() {
   } | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
   useEffect(() => {
-    setSelected(new Set());
-  }, [level, offerId, connectionId, campaignId, adsetId, since, until, activeOnly, search]);
+    clearAllSelections();
+  }, [offerId, connectionId, campaignId, adsetId, since, until]);
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("utm7:columns:v2") || "null");
@@ -475,6 +493,13 @@ function Utm7() {
       setTheme(localStorage.getItem("utm7:theme") === "light" ? "light" : "dark");
       setActiveOnly(localStorage.getItem("utm7:active-only") === "true");
       setCollapsed(localStorage.getItem("utm7:sidebar-collapsed") === "true");
+      const savedSort = JSON.parse(localStorage.getItem("utm7:sort:v1") || "null");
+      if (
+        savedSort &&
+        typeof savedSort.key === "string" &&
+        (savedSort.direction === 1 || savedSort.direction === -1)
+      )
+        setSortState(savedSort);
       setKpisState(loadKpis(JSON.parse(localStorage.getItem(KPIS_KEY) || "null")));
       setBlocksState(loadBlocks(JSON.parse(localStorage.getItem(BLOCKS_KEY) || "null")));
     } catch {}
@@ -575,9 +600,27 @@ function Utm7() {
       (c) =>
         c && columnPrefs.visible.includes(c.key) && (c.key !== "budgetMinor" || level === "adset"),
     );
-  const filtered = filterMetricRows(data?.tables[level] ?? [], search, activeOnly).sort((a, b) => {
+  // Como no Meta: campanhas selecionadas filtram conjuntos; conjuntos (ou campanhas) filtram anúncios
+  const parentFilterFor = (
+    l: Level,
+  ): { key: "campaign_id" | "adset_id"; ids: Set<string>; from: Level } | null => {
+    if (l === "ad" && selections.adset.size)
+      return { key: "adset_id", ids: selections.adset, from: "adset" };
+    if (l !== "campaign" && selections.campaign.size)
+      return { key: "campaign_id", ids: selections.campaign, from: "campaign" };
+    return null;
+  };
+  const parentFilter = parentFilterFor(level);
+  const rowsFor = (l: Level) => {
+    const pf = parentFilterFor(l);
+    const rows = data?.tables[l] ?? [];
+    return pf ? rows.filter((r) => pf.ids.has(String(r[pf.key] ?? ""))) : rows;
+  };
+  const statusRank = (v: unknown) => (v === "ACTIVE" ? 0 : v ? 1 : 2);
+  const filtered = filterMetricRows(rowsFor(level), search, activeOnly).sort((a, b) => {
     const av = a[sort.key],
       bv = b[sort.key];
+    if (sort.key === "status") return (statusRank(av) - statusRank(bv)) * -sort.direction;
     return (
       (typeof av === "number" && typeof bv === "number"
         ? av - bv
@@ -603,6 +646,15 @@ function Utm7() {
     } catch (e) {
       toast.error((e as Error).message);
     }
+  };
+  const toggleOne = (r: MetricRow) => {
+    if (!connectionId || !/^\d{5,30}$/.test(r.id)) return;
+    setBulk({
+      action: r.status === "ACTIVE" ? "PAUSED" : "ACTIVE",
+      rows: [{ ...r }],
+      level,
+      sourceCount: 1,
+    });
   };
   const changeLevel = (next: Level) => {
     setLevel(next);
@@ -1185,10 +1237,34 @@ function Utm7() {
                             : l === "adset"
                               ? "Conjuntos"
                               : "Anúncios"}
-                          <span>{filterMetricRows(data.tables[l], "", activeOnly).length}</span>
+                          <span>{filterMetricRows(rowsFor(l), "", activeOnly).length}</span>
                         </button>
                       ))}
                     </div>
+                    {parentFilter && (
+                      <span className="u-parent-filter">
+                        {parentFilter.ids.size}{" "}
+                        {parentFilter.from === "campaign"
+                          ? parentFilter.ids.size === 1
+                            ? "campanha selecionada"
+                            : "campanhas selecionadas"
+                          : parentFilter.ids.size === 1
+                            ? "conjunto selecionado"
+                            : "conjuntos selecionados"}
+                        <button
+                          aria-label="Limpar filtro"
+                          onClick={() =>
+                            setSelections((all) => ({
+                              ...all,
+                              [parentFilter.from]: new Set<string>(),
+                              ...(parentFilter.from === "campaign" ? { adset: new Set<string>() } : {}),
+                            }))
+                          }
+                        >
+                          <X size={13} />
+                        </button>
+                      </span>
+                    )}
                     <div className="u-table-actions">
                       <label className={`u-active-filter ${activeOnly ? "selected" : ""}`}>
                         <input
@@ -1377,10 +1453,24 @@ function Utm7() {
                                 }
                               >
                                 {c.key === "status" ? (
-                                  <span
-                                    className={`u-status ${r.status === "ACTIVE" ? "active" : ""}`}
-                                  >
-                                    {statusLabel(r.status)}
+                                  <span className="u-status-cell">
+                                    {/^\d{5,30}$/.test(r.id) && hasMeta && Boolean(connectionId) && (
+                                      <button
+                                        role="switch"
+                                        aria-checked={r.status === "ACTIVE"}
+                                        aria-label={`${r.status === "ACTIVE" ? "Desativar" : "Ativar"} ${r.name}`}
+                                        title={r.status === "ACTIVE" ? "Desativar" : "Ativar"}
+                                        className={`u-switch ${r.status === "ACTIVE" ? "on" : ""}`}
+                                        onClick={() => toggleOne(r)}
+                                      >
+                                        <i />
+                                      </button>
+                                    )}
+                                    <span
+                                      className={`u-status ${r.status === "ACTIVE" ? "active" : ""}`}
+                                    >
+                                      {statusLabel(r.status)}
+                                    </span>
                                   </span>
                                 ) : c.key === "budgetMinor" ? (
                                   <button
@@ -1933,7 +2023,7 @@ function Utm7() {
               connectionId={connectionId}
               onBusy={setBulkBusy}
               onSettled={async () => {
-                setSelected(new Set());
+                if (bulk.sourceCount > 1) setSelected(new Set());
                 await sync();
               }}
             />

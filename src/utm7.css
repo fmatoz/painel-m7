@@ -2703,3 +2703,55 @@ body:has(.utm7-app[data-u-theme="dark"]) [data-sonner-toast][data-type="error"] 
     display: none;
   }
 }
+
+/* Liga/desliga individual e filtro por seleção */
+.u-status-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.u-switch {
+  position: relative;
+  width: 30px;
+  height: 17px;
+  border-radius: 99px;
+  background: var(--u-line);
+  flex: none;
+  transition: background 0.15s;
+  padding: 0 !important;
+}
+.u-switch i {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+.u-switch.on {
+  background: oklch(0.64 0.14 163);
+}
+.u-switch.on i {
+  transform: translateX(13px);
+}
+.u-parent-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--u-ink);
+  background: var(--u-surface);
+  border: 1px solid var(--u-line);
+  border-radius: 99px;
+  padding: 4px 6px 4px 11px;
+}
+.u-parent-filter button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: var(--u-muted);
+}
