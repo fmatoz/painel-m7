@@ -139,8 +139,7 @@ type KpiId =
   | "checkouts"
   | "cpc"
   | "ctr"
-  | "cpm"
-  | "balance";
+  | "cpm";
 const kpiLabels: Record<KpiId, string> = {
   revenue: "Faturamento bruto",
   netRevenue: "Faturamento líquido",
@@ -156,11 +155,10 @@ const kpiLabels: Record<KpiId, string> = {
   cpc: "CPC",
   ctr: "CTR",
   cpm: "CPM",
-  balance: "Saldo da conta",
 };
 const defaultKpis: { id: KpiId; visible: boolean }[] = (
-  ["revenue", "spend", "profit", "roas", "roi", "cpa", "netRevenue", "margin", "arpu", "purchases", "checkouts", "cpc", "ctr", "cpm", "balance"] as KpiId[]
-).map((id, i) => ({ id, visible: i < 6 || id === "balance" }));
+  ["revenue", "spend", "profit", "roas", "roi", "cpa", "netRevenue", "margin", "arpu", "purchases", "checkouts", "cpc", "ctr", "cpm"] as KpiId[]
+).map((id, i) => ({ id, visible: i < 6 }));
 const KPIS_KEY = "utm7:overview-kpis:v1";
 function loadKpis(raw: unknown) {
   if (!Array.isArray(raw)) return defaultKpis;
@@ -204,12 +202,6 @@ function kpiDefs(m: Metrics, hasMeta: boolean, balance: BalanceView = null) {
     cpc: { value: meta(money(m.cpc)), note: "Gastos ÷ cliques no link", icon: <MousePointer2 /> },
     ctr: { value: meta(pct(m.ctr)), note: "Cliques no link ÷ impressões", icon: <Target /> },
     cpm: { value: meta(money(m.cpm)), note: "Custo por mil impressões", icon: <BarChart3 /> },
-    balance: {
-      value: balance ? balance.text : "—",
-      note: balance ? balance.note : "Sincronize a Meta para ver o saldo",
-      icon: <Wallet />,
-      accent: balance?.low ? "red" : "neutral",
-    },
   };
   return defs;
 }
@@ -964,11 +956,26 @@ function Utm7() {
                 {data?.connections.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
-                    {c.id === connectionId && available != null ? ` · ${balanceText}` : ""}
                   </option>
                 ))}
               </select>
             </label>
+            {available != null && (
+              <span
+                className={`u-balance-chip ${balanceLow ? "low" : ""}`}
+                title={balanceView?.note}
+              >
+                <Wallet size={14} />
+                Saldo <strong>{balanceText}</strong>
+                <button
+                  aria-label={hideBalance ? "Mostrar saldo" : "Ocultar saldo"}
+                  title={hideBalance ? "Mostrar saldo" : "Ocultar saldo"}
+                  onClick={toggleBalance}
+                >
+                  {hideBalance ? <Eye size={14} /> : <EyeOff size={14} />}
+                </button>
+              </span>
+            )}
             <div className="u-date-filter">
               <select
                 aria-label="Período"
@@ -1067,18 +1074,6 @@ function Utm7() {
                             key={k.id}
                             label={kpiLabels[k.id]}
                             {...def}
-                            action={
-                              k.id === "balance" && available != null ? (
-                                <button
-                                  className="u-kpi-eye"
-                                  aria-label={hideBalance ? "Mostrar saldo" : "Ocultar saldo"}
-                                  title={hideBalance ? "Mostrar saldo" : "Ocultar saldo"}
-                                  onClick={toggleBalance}
-                                >
-                                  {hideBalance ? <Eye size={15} /> : <EyeOff size={15} />}
-                                </button>
-                              ) : undefined
-                            }
                           />
                         );
                       })}
@@ -1331,22 +1326,6 @@ function Utm7() {
                       </span>
                     )}
                     <div className="u-table-actions">
-                      {available != null && (
-                        <span
-                          className={`u-balance-chip ${balanceLow ? "low" : ""}`}
-                          title={balanceView?.note}
-                        >
-                          <Wallet size={14} />
-                          Saldo <strong>{balanceText}</strong>
-                          <button
-                            aria-label={hideBalance ? "Mostrar saldo" : "Ocultar saldo"}
-                            title={hideBalance ? "Mostrar saldo" : "Ocultar saldo"}
-                            onClick={toggleBalance}
-                          >
-                            {hideBalance ? <Eye size={14} /> : <EyeOff size={14} />}
-                          </button>
-                        </span>
-                      )}
                       <label className={`u-active-filter ${activeOnly ? "selected" : ""}`}>
                         <input
                           type="checkbox"

@@ -2795,3 +2795,12 @@ body:has(.utm7-app[data-u-theme="dark"]) [data-sonner-toast][data-type="error"] 
 .u-kpi-eye:hover {
   color: var(--u-ink);
 }
+
+.u-filters .u-balance-chip,
+.u-balance-chip {
+  background: var(--u-card);
+  white-space: nowrap;
+}
+.u-filters .u-balance-chip {
+  border-radius: 7px;
+}
