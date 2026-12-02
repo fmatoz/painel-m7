@@ -22,6 +22,9 @@ import {
   Loader2,
   LogOut,
   Menu,
+  Eye,
+  EyeOff,
+  Wallet,
   PanelLeftClose,
   PanelLeftOpen,
   MousePointer2,
@@ -136,7 +139,8 @@ type KpiId =
   | "checkouts"
   | "cpc"
   | "ctr"
-  | "cpm";
+  | "cpm"
+  | "balance";
 const kpiLabels: Record<KpiId, string> = {
   revenue: "Faturamento bruto",
   netRevenue: "Faturamento líquido",
@@ -152,10 +156,11 @@ const kpiLabels: Record<KpiId, string> = {
   cpc: "CPC",
   ctr: "CTR",
   cpm: "CPM",
+  balance: "Saldo da conta",
 };
 const defaultKpis: { id: KpiId; visible: boolean }[] = (
-  ["revenue", "spend", "profit", "roas", "roi", "cpa", "netRevenue", "margin", "arpu", "purchases", "checkouts", "cpc", "ctr", "cpm"] as KpiId[]
-).map((id, i) => ({ id, visible: i < 6 }));
+  ["revenue", "spend", "profit", "roas", "roi", "cpa", "netRevenue", "margin", "arpu", "purchases", "checkouts", "cpc", "ctr", "cpm", "balance"] as KpiId[]
+).map((id, i) => ({ id, visible: i < 6 || id === "balance" }));
 const KPIS_KEY = "utm7:overview-kpis:v1";
 function loadKpis(raw: unknown) {
   if (!Array.isArray(raw)) return defaultKpis;
@@ -163,10 +168,11 @@ function loadKpis(raw: unknown) {
   for (const r of raw)
     if (r && r.id in kpiLabels && !out.some((o) => o.id === r.id))
       out.push({ id: r.id, visible: Boolean(r.visible) });
-  for (const d of defaultKpis) if (!out.some((o) => o.id === d.id)) out.push({ ...d, visible: false });
+  for (const d of defaultKpis) if (!out.some((o) => o.id === d.id)) out.push(d);
   return out;
 }
-function kpiDefs(m: Metrics, hasMeta: boolean) {
+type BalanceView = { text: string; note: string; low: boolean } | null;
+function kpiDefs(m: Metrics, hasMeta: boolean, balance: BalanceView = null) {
   const meta = (v: string) => (hasMeta ? v : "—");
   const r2 = (n: number | null) =>
     n == null ? "—" : n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -198,6 +204,12 @@ function kpiDefs(m: Metrics, hasMeta: boolean) {
     cpc: { value: meta(money(m.cpc)), note: "Gastos ÷ cliques no link", icon: <MousePointer2 /> },
     ctr: { value: meta(pct(m.ctr)), note: "Cliques no link ÷ impressões", icon: <Target /> },
     cpm: { value: meta(money(m.cpm)), note: "Custo por mil impressões", icon: <BarChart3 /> },
+    balance: {
+      value: balance ? balance.text : "—",
+      note: balance ? balance.note : "Sincronize a Meta para ver o saldo",
+      icon: <Wallet />,
+      accent: balance?.low ? "red" : "neutral",
+    },
   };
   return defs;
 }
@@ -408,6 +420,14 @@ function Utm7() {
     [saving, setSaving] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [hideBalance, setHideBalance] = useState(false);
+  const toggleBalance = () => {
+    const next = !hideBalance;
+    setHideBalance(next);
+    try {
+      localStorage.setItem("utm7:hide-balance", String(next));
+    } catch {}
+  };
   const [blocks, setBlocksState] = useState<BlockPref[]>(defaultBlocks);
   const [dragId, setDragId] = useState<BlockId | null>(null);
   const [kpis, setKpisState] = useState(defaultKpis);
@@ -493,6 +513,7 @@ function Utm7() {
       setTheme(localStorage.getItem("utm7:theme") === "light" ? "light" : "dark");
       setActiveOnly(localStorage.getItem("utm7:active-only") === "true");
       setCollapsed(localStorage.getItem("utm7:sidebar-collapsed") === "true");
+      setHideBalance(localStorage.getItem("utm7:hide-balance") === "true");
       const savedSort = JSON.parse(localStorage.getItem("utm7:sort:v1") || "null");
       if (
         savedSort &&
@@ -532,6 +553,26 @@ function Utm7() {
   const data = query.data,
     m = data?.totals,
     hasMeta = data?.quality.metaConnected ?? false;
+  const available = data?.account?.available ?? null;
+  const dailyBudget = (data?.tables.adset ?? [])
+    .filter((r) => r.status === "ACTIVE" && r.budgetMinor)
+    .reduce((n, r) => n + (r.budgetMinor || 0) / 100, 0);
+  const daysLeft = available != null && dailyBudget > 0 ? available / dailyBudget : null;
+  const balanceLow = daysLeft != null && daysLeft < 1;
+  const balanceText = available == null ? "—" : hideBalance ? "R$ •••••" : money(available);
+  const balanceView: BalanceView =
+    available == null
+      ? null
+      : {
+          text: balanceText,
+          low: balanceLow,
+          note:
+            daysLeft == null
+              ? "Saldo disponível (pré-pago)"
+              : daysLeft < 1
+                ? "Acaba hoje no ritmo dos orçamentos ativos"
+                : `Dura ~${Math.floor(daysLeft)} ${Math.floor(daysLeft) === 1 ? "dia" : "dias"} no ritmo atual`,
+        };
   useEffect(() => {
     if (!connectionId && data?.connections.length) setConnectionId(data.connections[0].id);
   }, [connectionId, data?.connections]);
@@ -923,6 +964,7 @@ function Utm7() {
                 {data?.connections.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
+                    {c.id === connectionId && available != null ? ` · ${balanceText}` : ""}
                   </option>
                 ))}
               </select>
@@ -1019,8 +1061,26 @@ function Utm7() {
                     {kpis
                       .filter((k) => k.visible)
                       .map((k) => {
-                        const def = kpiDefs(m!, hasMeta)[k.id];
-                        return <Kpi key={k.id} label={kpiLabels[k.id]} {...def} />;
+                        const def = kpiDefs(m!, hasMeta, balanceView)[k.id];
+                        return (
+                          <Kpi
+                            key={k.id}
+                            label={kpiLabels[k.id]}
+                            {...def}
+                            action={
+                              k.id === "balance" && available != null ? (
+                                <button
+                                  className="u-kpi-eye"
+                                  aria-label={hideBalance ? "Mostrar saldo" : "Ocultar saldo"}
+                                  title={hideBalance ? "Mostrar saldo" : "Ocultar saldo"}
+                                  onClick={toggleBalance}
+                                >
+                                  {hideBalance ? <Eye size={15} /> : <EyeOff size={15} />}
+                                </button>
+                              ) : undefined
+                            }
+                          />
+                        );
                       })}
                   </div>
                   <div className="u-chart-grid u-overview-grid">
@@ -1271,6 +1331,22 @@ function Utm7() {
                       </span>
                     )}
                     <div className="u-table-actions">
+                      {available != null && (
+                        <span
+                          className={`u-balance-chip ${balanceLow ? "low" : ""}`}
+                          title={balanceView?.note}
+                        >
+                          <Wallet size={14} />
+                          Saldo <strong>{balanceText}</strong>
+                          <button
+                            aria-label={hideBalance ? "Mostrar saldo" : "Ocultar saldo"}
+                            title={hideBalance ? "Mostrar saldo" : "Ocultar saldo"}
+                            onClick={toggleBalance}
+                          >
+                            {hideBalance ? <Eye size={14} /> : <EyeOff size={14} />}
+                          </button>
+                        </span>
+                      )}
                       <label className={`u-active-filter ${activeOnly ? "selected" : ""}`}>
                         <input
                           type="checkbox"
@@ -2457,17 +2533,22 @@ function Kpi({
   note,
   icon,
   accent = "neutral",
+  action,
 }: {
   label: string;
   value: string;
   note: string;
   icon: React.ReactNode;
   accent?: string;
+  action?: React.ReactNode;
 }) {
   return (
     <article className={`u-kpi u-kpi-${accent}`}>
       <div>
-        <span>{label}</span>
+        <span>
+          {label}
+          {action}
+        </span>
         <i>{icon}</i>
       </div>
       <strong>{value}</strong>

@@ -113,6 +113,25 @@ export function placementOf(row) {
   return raw.replace(/_/g, " ").replace(/\s+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+/** Saldo da conta Meta. Em contas pré-pagas o saldo disponível vem em funding_source_details. */
+export function accountBalance(account) {
+  if (!account || account.error) return null;
+  const display = String(account.funding_source_details?.display_string ?? "");
+  const match = display.match(/R\$\s*([\d.]+,\d{2}|[\d,]+\.\d{2}|\d+)/);
+  let available = null;
+  if (match) {
+    const raw = match[1];
+    available = Number(raw.includes(",") && raw.lastIndexOf(",") > raw.lastIndexOf(".") ? raw.replace(/\./g, "").replace(",", ".") : raw.replace(/,/g, ""));
+    if (!Number.isFinite(available)) available = null;
+  }
+  return {
+    prepaid: account.is_prepay_account === true,
+    available,
+    pendingCharge: account.balance != null ? Number(account.balance) / 100 : null,
+    display: display.slice(0, 120),
+  };
+}
+
 /** Aggregates private source rows. No customer identifiers leave this function. */
 export function buildDashboard(sheet, catalog, request) {
   const offers = catalog.offers ?? [];
@@ -437,6 +456,7 @@ export function buildDashboard(sheet, catalog, request) {
   return {
     offers,
     connections: catalog.connections ?? [],
+    account: accountBalance(report?.account),
     audit: catalog.audit ?? [],
     since: request.since,
     until: request.until,

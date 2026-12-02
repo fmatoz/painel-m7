@@ -346,3 +346,19 @@ test("placementOf reads utm_medium placement and ignores generic values", async 
   assert.equal(placementOf({ utm_medium: "{{placement}}" }), "");
   assert.equal(placementOf({}), "");
 });
+
+test("account balance reads prepaid available funds from funding source", async () => {
+  const { accountBalance } = await import("../src/lib/utm7-engine.mjs");
+  const b = accountBalance({
+    is_prepay_account: true,
+    balance: "2996",
+    funding_source_details: { display_string: "Saldo disponível (R$14,08 BRL)" },
+  });
+  assert.equal(b.available, 14.08);
+  assert.equal(b.prepaid, true);
+  assert.equal(
+    accountBalance({ funding_source_details: { display_string: "Saldo disponível (R$1.234,50 BRL)" } }).available,
+    1234.5,
+  );
+  assert.equal(accountBalance(null), null);
+});

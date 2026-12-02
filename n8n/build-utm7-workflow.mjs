@@ -181,7 +181,7 @@ function metaGet(id, name, suffix, query, paginate = false) {
   );
 }
 const account = metaGet("account", "Consultar conta Meta", "", [
-  ["fields", "id,name,account_id,currency,timezone_name"],
+  ["fields", "id,name,account_id,currency,timezone_name,is_prepay_account,balance,amount_spent,spend_cap,funding_source_details"],
 ]);
 const sets = metaGet(
   "sets",

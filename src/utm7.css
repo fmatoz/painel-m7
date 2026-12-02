@@ -2755,3 +2755,43 @@ body:has(.utm7-app[data-u-theme="dark"]) [data-sonner-toast][data-type="error"] 
   border-radius: 50%;
   color: var(--u-muted);
 }
+
+/* Saldo da conta */
+.u-balance-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--u-muted);
+  border: 1px solid var(--u-line);
+  border-radius: 9px;
+  padding: 0 6px 0 10px;
+  height: 36px;
+}
+.u-balance-chip strong {
+  color: var(--u-ink);
+  font-weight: 650;
+}
+.u-balance-chip.low strong {
+  color: var(--u-negative, #ff6b6b);
+}
+.u-balance-chip button,
+.u-kpi-eye {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--u-muted);
+  padding: 0 !important;
+  vertical-align: middle;
+}
+.u-kpi-eye {
+  margin-left: 4px;
+  width: 20px;
+  height: 20px;
+}
+.u-balance-chip button:hover,
+.u-kpi-eye:hover {
+  color: var(--u-ink);
+}

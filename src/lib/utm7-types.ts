@@ -90,6 +90,12 @@ export type DashboardData = {
     revenue: number;
   }[];
   campaignIds: string[];
+  account?: {
+    prepaid: boolean;
+    available: number | null;
+    pendingCharge: number | null;
+    display: string;
+  } | null;
   recentSales: {
     date: string;
     timestamp: string;
