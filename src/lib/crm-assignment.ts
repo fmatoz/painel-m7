@@ -5,7 +5,7 @@ type Assignment = {
 };
 
 export type Assignee = { id: string; name: string };
-export type AssignmentMode = "claim" | "join" | "release" | "share" | "unshare";
+export type AssignmentMode = "claim" | "join" | "release" | "share" | "unshare" | "set";
 
 export function leadAssignees(lead: Assignment): Assignee[] {
   const people = new Map<string, Assignee>();

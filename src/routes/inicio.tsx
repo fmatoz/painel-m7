@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { loadCrmLeads } from "@/lib/crm-leads-sync";
 import {
   ArrowRight,
   BadgeDollarSign,
@@ -186,7 +187,7 @@ function InicioComponent() {
   const leadsQuery = useQuery({
     queryKey: ["crm-leads"],
     enabled: Boolean(session && !access.loading && canUseCrm),
-    queryFn: () => crmApi<Lead[]>(session!.access_token, { action: "list" }),
+    queryFn: () => loadCrmLeads<Lead>(session!.access_token, queryClient.getQueryData<Lead[]>(["crm-leads"])),
     staleTime: 15_000,
     refetchInterval: 60_000,
     refetchOnWindowFocus: true,

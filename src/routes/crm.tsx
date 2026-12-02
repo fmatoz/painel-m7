@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { loadCrmLeads } from "@/lib/crm-leads-sync";
 import {
   ChevronLeft,
   ChevronRight,
@@ -469,7 +470,7 @@ function CrmComponent() {
   const leadsQuery = useQuery({
     queryKey: ["crm-leads"],
     enabled: !!session,
-    queryFn: () => crmApi<Lead[]>(session!.access_token, { action: "list" }),
+    queryFn: () => loadCrmLeads<Lead>(session!.access_token, queryClient.getQueryData<Lead[]>(["crm-leads"])),
     refetchInterval: 60_000,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
@@ -536,11 +537,12 @@ function CrmComponent() {
   });
 
   const assignLead = useMutation({
-    mutationFn: async ({ id, mode }: { id: string; mode: AssignmentMode }) =>
+    mutationFn: async ({ id, mode, targetUserId }: { id: string; mode: AssignmentMode; targetUserId?: string }) =>
       crmApi<Lead>(session!.access_token, {
         action: "assign",
         leadId: id,
         assignmentMode: mode,
+        ...(mode === "set" ? { targetUserId: targetUserId ?? "" } : {}),
       }),
     onSuccess: (lead) => {
       queryClient.invalidateQueries({ queryKey: ["crm-leads"] });
@@ -872,7 +874,8 @@ function CrmComponent() {
         assigning={assignLead.isPending}
         currentUserId={user?.id ?? ""}
         isAdmin={Boolean(access.profile?.is_admin)}
-        onAssign={(mode) => selected && assignLead.mutate({ id: selected.id, mode })}
+        onAssign={(mode, targetUserId) => selected && assignLead.mutate({ id: selected.id, mode, targetUserId })}
+        assigneeOptions={assignees}
         accessToken={session.access_token}
       />
     </div>
@@ -1079,6 +1082,7 @@ function LeadDialog({
   currentUserId,
   isAdmin,
   onAssign,
+  assigneeOptions = [],
   accessToken,
 }: {
   lead: Lead | null;
@@ -1093,10 +1097,12 @@ function LeadDialog({
   assigning: boolean;
   currentUserId: string;
   isAdmin: boolean;
-  onAssign: (mode: AssignmentMode) => void;
+  onAssign: (mode: AssignmentMode, targetUserId?: string) => void;
+  assigneeOptions?: [string, string][];
   accessToken: string;
 }) {
   const [draft, setDraft] = useState<Partial<Lead>>({});
+  const [adminTarget, setAdminTarget] = useState("");
   const [activities, setActivities] = useState<Activity[]>([]);
   const [favoriteMaterialIds, setFavoriteMaterialIds] = useState<string[]>([]);
   const [selectedMaterial, setSelectedMaterial] = useState<Material | null>(null);
@@ -1583,6 +1589,39 @@ function LeadDialog({
                           </Button>
                         </div>
                       ) : null}
+                      {isAdmin && (
+                        <div className="mt-3 flex gap-2 border-t border-zinc-800 pt-3">
+                          <select
+                            aria-label="Definir responsável"
+                            value={adminTarget}
+                            onChange={(e) => setAdminTarget(e.target.value)}
+                            disabled={assigning}
+                            className="min-w-0 flex-1 rounded-md border border-zinc-700 bg-zinc-900 p-2 text-sm text-white"
+                          >
+                            <option value="">Trocar responsável…</option>
+                            <option value="__none__">Sem responsável</option>
+                            {assigneeOptions.map(([id, name]) => (
+                              <option key={id} value={id}>{name}</option>
+                            ))}
+                          </select>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={assigning || !adminTarget}
+                            onClick={() => {
+                              const target = adminTarget === "__none__" ? "" : adminTarget;
+                              const label = target ? assigneeOptions.find(([id]) => id === target)?.[1] : "ninguém";
+                              if (!window.confirm(`Definir o responsável deste lead como ${label}? Os responsáveis atuais serão removidos.`)) return;
+                              onAssign("set", target);
+                              setAdminTarget("");
+                            }}
+                            className="border-zinc-700 bg-zinc-900"
+                          >
+                            Aplicar
+                          </Button>
+                        </div>
+                      )}
                       {!isAdmin && isLeadAssignee(lead, currentUserId) && (
                         <div className="mt-2 space-y-2">
                           <Button

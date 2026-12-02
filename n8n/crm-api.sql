@@ -133,6 +133,11 @@ SELECT CASE
     THEN m7_private.crm_prospecting_summary((SELECT data FROM p))
   WHEN (SELECT data->>'action' FROM p)='list'
     THEN jsonb_build_object('ok',true,'data',COALESCE((SELECT jsonb_agg(to_jsonb(l) ORDER BY (l.assigned_to IS NOT NULL) DESC, l.score DESC, l.created_at ASC, l.id ASC) FROM public.crm_leads l),'[]'::jsonb))
+  WHEN (SELECT data->>'action' FROM p)='list-changes' AND NULLIF((SELECT data->>'since' FROM p),'') IS NOT NULL
+    THEN jsonb_build_object('ok',true,'data',jsonb_build_object(
+      'total',(SELECT count(*) FROM public.crm_leads),
+      'leads',COALESCE((SELECT jsonb_agg(to_jsonb(l)) FROM public.crm_leads l
+        WHERE l.updated_at > (SELECT (data->>'since')::timestamptz FROM p)),'[]'::jsonb)))
   WHEN (SELECT data->>'action' FROM p)='activities'
     THEN jsonb_build_object('ok',true,'data',COALESCE((SELECT jsonb_agg(to_jsonb(a) ORDER BY a.created_at DESC) FROM (SELECT * FROM public.crm_activities WHERE lead_id=(SELECT NULLIF(data->>'leadId','')::uuid FROM p) ORDER BY created_at DESC LIMIT 20) a),'[]'::jsonb))
   WHEN (SELECT data->>'action' FROM p)='material-list'
