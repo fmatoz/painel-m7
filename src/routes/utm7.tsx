@@ -566,6 +566,10 @@ function Utm7() {
       setSince(end);
       setUntil(end);
     }
+    if (key === "yesterday-today") {
+      setSince(shift(end, -1));
+      setUntil(end);
+    }
     if (key === "yesterday") {
       setSince(shift(end, -1));
       setUntil(shift(end, -1));
@@ -931,6 +935,7 @@ function Utm7() {
               >
                 <option value="today">Hoje</option>
                 <option value="yesterday">Ontem</option>
+                <option value="yesterday-today">Ontem e hoje</option>
                 <option value="7">Últimos 7 dias</option>
                 <option value="30">Últimos 30 dias</option>
                 <option value="custom">Personalizado</option>
