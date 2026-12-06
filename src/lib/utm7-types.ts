@@ -43,6 +43,11 @@ export type Metrics = {
   vsl50: number;
   vsl75: number;
   vslComplete: number;
+  read25?: number;
+  read50?: number;
+  read75?: number;
+  read100?: number;
+  readPlans?: number;
   netRevenue: number;
   profit: number;
   cpa: number | null;

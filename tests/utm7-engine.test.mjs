@@ -377,3 +377,17 @@ test("pending sales count unpaid Pix only while the same payment_id is never pai
   assert.equal(d.totals.pendingValue, 37);
   assert.equal(d.totals.purchases, 1);
 });
+
+test("page reading milestones count once per browser and day, also from the event_id prefix", () => {
+  const d = run([
+    row("page_view", 1),
+    row("leitura_25", 2, { event_id: "leitura_25_a__vid_browser_123456" }),
+    row("leitura_25", 3, { event_id: "leitura_25_b__vid_browser_123456" }),
+    row("leitura_planos", 4, { event_id: "leitura_planos_a__vid_browser_123456" }),
+    row("", 5, { event_id: "leitura_100_a__vid_browser_123456" }),
+  ]);
+  assert.equal(d.totals.read25, 1);
+  assert.equal(d.totals.readPlans, 1);
+  assert.equal(d.totals.read100, 1);
+  assert.equal(d.totals.read50, 0);
+});

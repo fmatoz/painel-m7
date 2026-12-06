@@ -1664,6 +1664,41 @@ function Utm7() {
                         diferentes podem causar pequenas diferenças.
                       </p>
                     </section>
+                    <section className="u-panel">
+                      <PanelTitle
+                        title="Leitura da página"
+                        sub="Até onde as visitas rolaram a landing page"
+                      />
+                      <div className="u-vsl-steps">
+                        {(
+                          [
+                            ["Visitas", "visitors"],
+                            ["25%", "read25"],
+                            ["50%", "read50"],
+                            ["Viu os planos", "readPlans"],
+                            ["75%", "read75"],
+                            ["Fim da página", "read100"],
+                          ] as const
+                        ).map(([label, k]) => {
+                          const n = Number(m![k] ?? 0);
+                          const base = m!.visitors;
+                          return (
+                            <div key={k}>
+                              <span>{label}</span>
+                              <div>
+                                <i style={{ width: `${base ? Math.min(100, (n / base) * 100) : 0}%` }} />
+                              </div>
+                              <strong>{integer(n)}</strong>
+                              <small>{base ? pct((n / base) * 100) : "—"}</small>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <p className="u-note">
+                        Percentuais sobre as visitas únicas. Cada marco conta uma vez por navegador e
+                        dia; só aparecem dados de LPs que enviam os eventos de leitura.
+                      </p>
+                    </section>
                   </div>
                   <section className="u-panel">
                     <PanelTitle

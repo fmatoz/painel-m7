@@ -80,6 +80,11 @@ const emptyMetrics = () => ({
   vsl50: 0,
   vsl75: 0,
   vslComplete: 0,
+  read25: 0,
+  read50: 0,
+  read75: 0,
+  read100: 0,
+  readPlans: 0,
 });
 const finishMetrics = (m) => ({
   ...m,
@@ -155,7 +160,7 @@ export function buildDashboard(sheet, catalog, request) {
   const eventName = (r) =>
     r.event ||
     String(r.event_id ?? "").match(
-      /^(page_view|initiate_checkout|vsl_(?:play|25|50|75|complete))_/,
+      /^(page_view|initiate_checkout|vsl_(?:play|25|50|75|complete)|leitura_(?:25|50|75|100|planos))_/,
     )?.[1] ||
     "";
   const tracking = rawTracking
@@ -216,6 +221,11 @@ export function buildDashboard(sheet, catalog, request) {
     vsl50: new Set(),
     vsl75: new Set(),
     vslComplete: new Set(),
+    read25: new Set(),
+    read50: new Set(),
+    read75: new Set(),
+    read100: new Set(),
+    readPlans: new Set(),
   };
   const groupUnique = new Map();
   for (
@@ -295,6 +305,12 @@ export function buildDashboard(sheet, catalog, request) {
     vsl_50: "vsl50",
     vsl_75: "vsl75",
     vsl_complete: "vslComplete",
+    // Leitura da página (rolagem e chegada na seção de planos), mesma deduplicação da VSL.
+    leitura_25: "read25",
+    leitura_50: "read50",
+    leitura_75: "read75",
+    leitura_100: "read100",
+    leitura_planos: "readPlans",
   };
   for (const r of tracking) {
     const offer = findOffer(r);

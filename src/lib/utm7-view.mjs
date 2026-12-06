@@ -84,6 +84,11 @@ export function summarizeMetricRows(rows) {
     "vsl50",
     "vsl75",
     "vslComplete",
+    "read25",
+    "read50",
+    "read75",
+    "read100",
+    "readPlans",
     "budgetMinor",
   ];
   const m = Object.fromEntries(
