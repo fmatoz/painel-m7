@@ -362,3 +362,18 @@ test("account balance reads prepaid available funds from funding source", async 
   );
   assert.equal(accountBalance(null), null);
 });
+
+test("pending sales count unpaid Pix only while the same payment_id is never paid", () => {
+  const d = run(
+    [row("page_view")],
+    [
+      sale({ event: "pix_gerado", payment_status: "unpaid", payment_id: "open", value_gross: "37,00" }),
+      sale({ event: "pix_gerado", payment_status: "unpaid", payment_id: "open", value_gross: "37,00" }),
+      sale({ event: "pix_gerado", payment_status: "unpaid", payment_id: "later-paid" }),
+      sale({ payment_id: "later-paid" }),
+    ],
+  );
+  assert.equal(d.totals.pendingSales, 1);
+  assert.equal(d.totals.pendingValue, 37);
+  assert.equal(d.totals.purchases, 1);
+});

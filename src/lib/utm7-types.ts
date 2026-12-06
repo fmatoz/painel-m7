@@ -31,6 +31,8 @@ export type Metrics = {
   checkouts: number;
   paymentAttempts: number;
   purchases: number;
+  pendingSales: number;
+  pendingValue: number;
   revenue: number;
   fees: number;
   refunds: number;

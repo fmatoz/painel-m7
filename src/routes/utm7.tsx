@@ -136,6 +136,7 @@ type KpiId =
   | "cpa"
   | "arpu"
   | "purchases"
+  | "pendingSales"
   | "checkouts"
   | "cpc"
   | "ctr"
@@ -151,13 +152,14 @@ const kpiLabels: Record<KpiId, string> = {
   cpa: "CPA",
   arpu: "ARPU",
   purchases: "Vendas",
+  pendingSales: "Vendas pendentes",
   checkouts: "Iniciações de checkout",
   cpc: "CPC",
   ctr: "CTR",
   cpm: "CPM",
 };
 const defaultKpis: { id: KpiId; visible: boolean }[] = (
-  ["revenue", "spend", "profit", "roas", "roi", "cpa", "netRevenue", "margin", "arpu", "purchases", "checkouts", "cpc", "ctr", "cpm"] as KpiId[]
+  ["revenue", "spend", "profit", "roas", "roi", "cpa", "netRevenue", "margin", "arpu", "purchases", "pendingSales", "checkouts", "cpc", "ctr", "cpm"] as KpiId[]
 ).map((id, i) => ({ id, visible: i < 6 }));
 const KPIS_KEY = "utm7:overview-kpis:v1";
 function loadKpis(raw: unknown) {
@@ -166,6 +168,11 @@ function loadKpis(raw: unknown) {
   for (const r of raw)
     if (r && r.id in kpiLabels && !out.some((o) => o.id === r.id))
       out.push({ id: r.id, visible: Boolean(r.visible) });
+  // Card novo: entra visível logo após "Vendas" em layouts salvos antes dele existir.
+  if (!out.some((o) => o.id === "pendingSales")) {
+    const at = out.findIndex((o) => o.id === "purchases");
+    out.splice(at < 0 ? out.length : at + 1, 0, { id: "pendingSales", visible: true });
+  }
   for (const d of defaultKpis) if (!out.some((o) => o.id === d.id)) out.push(d);
   return out;
 }
@@ -198,6 +205,11 @@ function kpiDefs(m: Metrics, hasMeta: boolean, balance: BalanceView = null) {
     cpa: { value: meta(money(m.cpa)), note: "Gastos ÷ vendas aprovadas", icon: <ShoppingBag /> },
     arpu: { value: money(m.arpu), note: "Faturamento líquido ÷ vendas", icon: <ShoppingBag /> },
     purchases: { value: integer(m.purchases), note: "Pagamentos aprovados", icon: <ShoppingBag /> },
+    pendingSales: {
+      value: integer(m.pendingSales),
+      note: `${money(m.pendingValue)} em Pix/boleto aguardando pagamento`,
+      icon: <ShoppingBag />,
+    },
     checkouts: { value: integer(m.checkouts), note: "Cliques no botão da oferta", icon: <MousePointer2 /> },
     cpc: { value: meta(money(m.cpc)), note: "Gastos ÷ cliques no link", icon: <MousePointer2 /> },
     ctr: { value: meta(pct(m.ctr)), note: "Cliques no link ÷ impressões", icon: <Target /> },

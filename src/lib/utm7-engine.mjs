@@ -68,6 +68,8 @@ const emptyMetrics = () => ({
   checkouts: 0,
   paymentAttempts: 0,
   purchases: 0,
+  pendingSales: 0,
+  pendingValue: 0,
   revenue: 0,
   fees: 0,
   refunds: 0,
@@ -328,6 +330,8 @@ export function buildDashboard(sheet, catalog, request) {
   }
   const paid = new Map(),
     attempts = new Map(),
+    pending = new Map(),
+    failed = new Set(),
     reversed = new Map();
   for (const r of sales) {
     const payment = String(r.payment_id || "").trim();
@@ -345,6 +349,20 @@ export function buildDashboard(sheet, catalog, request) {
       (attemptEvent.startsWith("payment_") &&
         stageStatuses.test(attemptEvent.slice(8)) &&
         (!attemptStatus || stageStatuses.test(attemptStatus)));
+    // Pendente: Pix/boleto gerado aguardando pagamento. Só conta se o mesmo payment_id nunca for pago.
+    if (
+      (attemptEvent === "pix_gerado" &&
+        (!attemptStatus || /^(unpaid|pending|waiting_payment)$/.test(attemptStatus))) ||
+      /^(payment_)?(unpaid|pending|waiting_payment)$/.test(attemptEvent)
+    ) {
+      const previous = pending.get(payment);
+      if (!previous || String(r.timestamp) < String(previous.timestamp)) pending.set(payment, r);
+    }
+    if (
+      /^(refused|declined|rejected|failed|denied|canceled|cancelled|expired)$/.test(attemptStatus) ||
+      /^payment_(refused|declined|rejected|failed|denied|canceled|cancelled|expired)$/.test(attemptEvent)
+    )
+      failed.add(payment);
     if (isAttempt) {
       const previous = attempts.get(payment);
       if (!previous || String(r.timestamp) < String(previous.timestamp)) attempts.set(payment, r);
@@ -383,6 +401,13 @@ export function buildDashboard(sheet, catalog, request) {
     const { a, offer, date } = salesContext(r);
     if (!isSelected(offer) || !inPeriod(date) || !matches(a)) continue;
     add("paymentAttempts", 1, date, a);
+  }
+  for (const [payment, r] of pending) {
+    if (paid.has(payment) || failed.has(payment) || reversed.has(payment)) continue;
+    const { a, offer, date } = salesContext(r);
+    if (!isSelected(offer) || !inPeriod(date) || !matches(a)) continue;
+    add("pendingSales", 1, date, a);
+    add("pendingValue", number(r.value_gross), date, a);
   }
   for (const r of paid.values()) {
     const { a, offer, date } = salesContext(r);

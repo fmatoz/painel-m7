@@ -72,6 +72,8 @@ export function summarizeMetricRows(rows) {
     "checkouts",
     "paymentAttempts",
     "purchases",
+    "pendingSales",
+    "pendingValue",
     "revenue",
     "fees",
     "refunds",
