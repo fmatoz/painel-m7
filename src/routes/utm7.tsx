@@ -81,7 +81,10 @@ export const Route = createFileRoute("/utm7")({
       { title: "UTM7 · Atribuição e performance" },
       { name: "robots", content: "noindex,nofollow" },
     ],
-    links: [{ rel: "icon", href: "/utm7-icon.svg", type: "image/svg+xml" }],
+    links: [
+      { rel: "icon", href: "/utm7-icon.svg", type: "image/svg+xml" },
+      { rel: "apple-touch-icon", href: "/utm7-icon-192.png" },
+    ],
   }),
   component: Utm7,
 });
