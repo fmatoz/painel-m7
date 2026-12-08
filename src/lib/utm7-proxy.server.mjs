@@ -136,7 +136,7 @@ export async function utm7Proxy(request, transport = fetch) {
       if (!data) throw Error();
       if (operation === "session") return json({ ok: true, data });
       if (!tokenPattern.test(result.data.token || "")) throw Error();
-      const age = Math.min(28800, Math.floor((Date.parse(data.expires_at) - Date.now()) / 1000));
+      const age = Math.min(2592000, Math.floor((Date.parse(data.expires_at) - Date.now()) / 1000));
       if (!(age > 0)) throw Error();
       return json({ ok: true, data }, 200, cookie(result.data.token, age));
     }

@@ -140,6 +140,7 @@ const defaultFunnelBlocks: BlockPref[] = [
   { id: "quality", size: "full", visible: true },
 ];
 const FUNNEL_BLOCKS_KEY = "utm7:funnel-blocks:v1";
+const VIEW_KEY = "utm7:view:v1";
 type KpiId =
   | "revenue"
   | "netRevenue"
@@ -591,8 +592,37 @@ function Utm7() {
           defaultFunnelBlocks,
         ),
       );
+      // Escolhas da última visita
+      const view = JSON.parse(localStorage.getItem(VIEW_KEY) || "null");
+      if (view && typeof view === "object") {
+        if (["overview", "campaigns", "funnel", "offers", "settings"].includes(view.tab))
+          setTab(view.tab);
+        if (["campaign", "adset", "ad"].includes(view.level)) setLevel(view.level);
+        if (typeof view.offerId === "string") setOfferId(view.offerId);
+        if (typeof view.connectionId === "string") setConnectionId(view.connectionId);
+        if (
+          view.preset === "custom" &&
+          /^\d{4}-\d{2}-\d{2}$/.test(view.since) &&
+          /^\d{4}-\d{2}-\d{2}$/.test(view.until)
+        ) {
+          setPreset("custom");
+          setSince(view.since);
+          setUntil(view.until);
+        } else if (typeof view.preset === "string") setRange(view.preset);
+      }
     } catch {}
+    setViewLoaded(true);
   }, []);
+  const [viewLoaded, setViewLoaded] = useState(false);
+  useEffect(() => {
+    if (!viewLoaded) return;
+    try {
+      localStorage.setItem(
+        VIEW_KEY,
+        JSON.stringify({ tab, level, offerId, connectionId, preset, since, until }),
+      );
+    } catch {}
+  }, [viewLoaded, tab, level, offerId, connectionId, preset, since, until]);
   const allowed = Boolean(profile?.active && profile.is_admin);
   const params = {
     since,
@@ -642,7 +672,11 @@ function Utm7() {
                 : `Dura ~${Math.floor(daysLeft)} ${Math.floor(daysLeft) === 1 ? "dia" : "dias"} no ritmo atual`,
         };
   useEffect(() => {
-    if (!connectionId && data?.connections.length) setConnectionId(data.connections[0].id);
+    if (
+      data?.connections.length &&
+      (!connectionId || !data.connections.some((c) => c.id === connectionId))
+    )
+      setConnectionId(data.connections[0].id);
   }, [connectionId, data?.connections]);
   const refresh = () => qc.invalidateQueries({ queryKey: ["utm7"] });
   const sync = async () => {

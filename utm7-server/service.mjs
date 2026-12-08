@@ -30,7 +30,7 @@ export function createService(pool) {
     );
     const token = newToken();
     const r = await client.query(
-      "INSERT INTO utm7.own_sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '8 hours') RETURNING expires_at",
+      "INSERT INTO utm7.own_sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '30 days') RETURNING expires_at",
       [digest(token), user.id],
     );
     return { ok: true, data: { user: publicUser(user), token, expires_at: r.rows[0].expires_at } };
