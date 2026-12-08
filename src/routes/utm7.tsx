@@ -619,14 +619,28 @@ function Utm7() {
   }, []);
   const [viewLoaded, setViewLoaded] = useState(false);
   // Manifesto próprio: permite instalar o UTM7 como app separado do Painel M7.
+  // O painel reescreve o <head> ao hidratar; troca manifest e ícones depois disso.
   useEffect(() => {
-    const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
-    if (!link) return;
-    const previous = link.href;
-    link.href = "/utm7.webmanifest";
-    return () => {
-      link.href = previous;
-    };
+    const swaps: [string, string][] = [
+      ['link[rel="manifest"]', "/utm7.webmanifest"],
+      ['link[rel="icon"]', "/utm7-icon.svg"],
+      ['link[rel="shortcut icon"]', "/utm7-icon.svg"],
+      ['link[rel="apple-touch-icon"]', "/utm7-icon-192.png"],
+    ];
+    const restore: (() => void)[] = [];
+    for (const [selector, href] of swaps)
+      document.querySelectorAll<HTMLLinkElement>(selector).forEach((link) => {
+        const previous = { href: link.href, type: link.type, sizes: link.getAttribute("sizes") };
+        link.href = href;
+        link.type = href.endsWith(".svg") ? "image/svg+xml" : "image/png";
+        link.removeAttribute("sizes");
+        restore.push(() => {
+          link.href = previous.href;
+          link.type = previous.type;
+          if (previous.sizes) link.setAttribute("sizes", previous.sizes);
+        });
+      });
+    return () => restore.forEach((fn) => fn());
   }, []);
   useEffect(() => {
     if (!viewLoaded) return;
