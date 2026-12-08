@@ -662,7 +662,7 @@ function Utm7() {
   const parentFilter = parentFilterFor(level);
   const rowsFor = (l: Level) => {
     const pf = parentFilterFor(l);
-    const rows = data?.tables[l] ?? [];
+    const rows = (data?.tables[l] ?? []).filter((r) => r.id !== "unattributed");
     return pf ? rows.filter((r) => pf.ids.has(String(r[pf.key] ?? ""))) : rows;
   };
   const statusRank = (v: unknown) => (v === "ACTIVE" ? 0 : v ? 1 : 2);

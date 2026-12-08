@@ -192,6 +192,15 @@ export function buildDashboard(sheet, catalog, request) {
     if (offer && campaignId && !offer.campaign_ids?.length)
       campaignsByOffer.get(offer.id).add(campaignId);
   }
+  // Campanhas novas da conta, ainda sem visita rastreada: entram na oferta selecionada
+  // (quando é uma só e não tem lista fixa de campanhas).
+  if (selected.length === 1 && !selected[0].campaign_ids?.length) {
+    const assigned = new Set([...campaignsByOffer.values()].flatMap((set) => [...set]));
+    for (const s of adsets) {
+      const id = s.campaign?.id && String(s.campaign.id);
+      if (id && !assigned.has(id)) campaignsByOffer.get(selected[0].id).add(id);
+    }
+  }
   const campaignIds = new Set(selected.flatMap((o) => [...campaignsByOffer.get(o.id)]));
   const campaignOffer = (id) => offers.find((o) => campaignsByOffer.get(o.id)?.has(id));
   const resolve = (r) => {
