@@ -95,7 +95,9 @@ const pct = (n: number | null | undefined) =>
 const decimal = (n: number | null | undefined) =>
   n == null ? "—" : n.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 const ratioFmt = (n: number | null | undefined) =>
-  n == null ? "—" : n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  n == null
+    ? "—"
+    : n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dayLabel = (s: string) => s.slice(8, 10) + "/" + s.slice(5, 7);
 const today = () =>
   new Intl.DateTimeFormat("en-CA", {
@@ -110,21 +112,34 @@ const shift = (date: string, days: number) => {
   return d.toISOString().slice(0, 10);
 };
 type Tab = "overview" | "campaigns" | "funnel" | "offers" | "settings";
-type BlockId = "chart" | "funnel" | "creatives" | "sales";
+type BlockId =
+  "chart" | "funnel" | "creatives" | "sales" | "reading" | "journey" | "vsl" | "quality";
 type BlockPref = { id: BlockId; size: "half" | "full"; visible: boolean };
 const blockLabels: Record<BlockId, { label: string; description: string }> = {
   chart: { label: "Receita × investimento", description: "Gráfico de evolução no período" },
   funnel: { label: "Funil de conversão", description: "Da visita ao pagamento aprovado" },
   creatives: { label: "Criativos em destaque", description: "Ranking por investimento" },
   sales: { label: "Últimas vendas", description: "Pagamentos confirmados" },
+  reading: { label: "Leitura da página", description: "Até onde as visitas rolaram a LP" },
+  journey: { label: "Jornada de compra", description: "Funil com custos por etapa" },
+  vsl: { label: "Retenção da VSL", description: "Eventos do player da LP" },
+  quality: { label: "Qualidade da atribuição", description: "O que os dados identificam" },
 };
 const defaultBlocks: BlockPref[] = [
   { id: "creatives", size: "half", visible: true },
   { id: "funnel", size: "half", visible: true },
   { id: "chart", size: "half", visible: true },
   { id: "sales", size: "half", visible: true },
+  { id: "reading", size: "full", visible: true },
 ];
 const BLOCKS_KEY = "utm7:overview-blocks:v1";
+const defaultFunnelBlocks: BlockPref[] = [
+  { id: "journey", size: "full", visible: true },
+  { id: "vsl", size: "full", visible: true },
+  { id: "reading", size: "full", visible: true },
+  { id: "quality", size: "full", visible: true },
+];
+const FUNNEL_BLOCKS_KEY = "utm7:funnel-blocks:v1";
 type KpiId =
   | "revenue"
   | "netRevenue"
@@ -159,7 +174,23 @@ const kpiLabels: Record<KpiId, string> = {
   cpm: "CPM",
 };
 const defaultKpis: { id: KpiId; visible: boolean }[] = (
-  ["revenue", "spend", "profit", "roas", "roi", "cpa", "netRevenue", "margin", "arpu", "purchases", "pendingSales", "checkouts", "cpc", "ctr", "cpm"] as KpiId[]
+  [
+    "revenue",
+    "spend",
+    "profit",
+    "roas",
+    "roi",
+    "cpa",
+    "netRevenue",
+    "margin",
+    "arpu",
+    "purchases",
+    "pendingSales",
+    "checkouts",
+    "cpc",
+    "ctr",
+    "cpm",
+  ] as KpiId[]
 ).map((id, i) => ({ id, visible: i < 6 }));
 const KPIS_KEY = "utm7:overview-kpis:v1";
 function loadKpis(raw: unknown) {
@@ -180,13 +211,25 @@ type BalanceView = { text: string; note: string; low: boolean } | null;
 function kpiDefs(m: Metrics, hasMeta: boolean, balance: BalanceView = null) {
   const meta = (v: string) => (hasMeta ? v : "—");
   const r2 = (n: number | null) =>
-    n == null ? "—" : n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    n == null
+      ? "—"
+      : n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const defs: Record<
     KpiId,
     { value: string; note: string; icon: React.ReactNode; accent?: "green" | "red" | "neutral" }
   > = {
-    revenue: { value: money(m.revenue), note: `${integer(m.purchases)} pagamentos aprovados`, icon: <ShoppingBag />, accent: "green" },
-    netRevenue: { value: money(m.netRevenue), note: "Após taxas e estornos", icon: <ShoppingBag />, accent: "green" },
+    revenue: {
+      value: money(m.revenue),
+      note: `${integer(m.purchases)} pagamentos aprovados`,
+      icon: <ShoppingBag />,
+      accent: "green",
+    },
+    netRevenue: {
+      value: money(m.netRevenue),
+      note: "Após taxas e estornos",
+      icon: <ShoppingBag />,
+      accent: "green",
+    },
     spend: { value: meta(money(m.spend)), note: "Fonte: Meta Ads", icon: <MousePointer2 /> },
     profit: {
       value: meta(money(m.profit)),
@@ -201,7 +244,11 @@ function kpiDefs(m: Metrics, hasMeta: boolean, balance: BalanceView = null) {
       icon: <BarChart3 />,
       accent: hasMeta && m.roi != null ? (m.roi >= 1 ? "green" : "red") : "neutral",
     },
-    margin: { value: meta(pct(m.margin)), note: "Lucro ÷ faturamento líquido", icon: <TrendingUp /> },
+    margin: {
+      value: meta(pct(m.margin)),
+      note: "Lucro ÷ faturamento líquido",
+      icon: <TrendingUp />,
+    },
     cpa: { value: meta(money(m.cpa)), note: "Gastos ÷ vendas aprovadas", icon: <ShoppingBag /> },
     arpu: { value: money(m.arpu), note: "Faturamento líquido ÷ vendas", icon: <ShoppingBag /> },
     purchases: { value: integer(m.purchases), note: "Pagamentos aprovados", icon: <ShoppingBag /> },
@@ -210,20 +257,28 @@ function kpiDefs(m: Metrics, hasMeta: boolean, balance: BalanceView = null) {
       note: `${integer(m.pendingSales)} ${m.pendingSales === 1 ? "venda" : "vendas"} em Pix/boleto aguardando pagamento`,
       icon: <ShoppingBag />,
     },
-    checkouts: { value: integer(m.checkouts), note: "Cliques no botão da oferta", icon: <MousePointer2 /> },
+    checkouts: {
+      value: integer(m.checkouts),
+      note: "Cliques no botão da oferta",
+      icon: <MousePointer2 />,
+    },
     cpc: { value: meta(money(m.cpc)), note: "Gastos ÷ cliques no link", icon: <MousePointer2 /> },
     ctr: { value: meta(pct(m.ctr)), note: "Cliques no link ÷ impressões", icon: <Target /> },
     cpm: { value: meta(money(m.cpm)), note: "Custo por mil impressões", icon: <BarChart3 /> },
   };
   return defs;
 }
-function loadBlocks(raw: unknown): BlockPref[] {
-  if (!Array.isArray(raw)) return defaultBlocks;
+function loadBlocks(raw: unknown, defaults: BlockPref[] = defaultBlocks): BlockPref[] {
+  if (!Array.isArray(raw)) return defaults;
   const out: BlockPref[] = [];
   for (const r of raw)
-    if (r && r.id in blockLabels && !out.some((o) => o.id === r.id))
-      out.push({ id: r.id, size: r.size === "full" ? "full" : "half", visible: r.visible !== false });
-  for (const d of defaultBlocks) if (!out.some((o) => o.id === d.id)) out.push(d);
+    if (r && defaults.some((d) => d.id === r.id) && !out.some((o) => o.id === r.id))
+      out.push({
+        id: r.id,
+        size: r.size === "full" ? "full" : "half",
+        visible: r.visible !== false,
+      });
+  for (const d of defaults) if (!out.some((o) => o.id === d.id)) out.push(d);
   return out;
 }
 type Column = {
@@ -432,7 +487,10 @@ function Utm7() {
       localStorage.setItem("utm7:hide-balance", String(next));
     } catch {}
   };
-  const [blocks, setBlocksState] = useState<BlockPref[]>(defaultBlocks);
+  const [overviewBlocks, setOverviewBlocks] = useState<BlockPref[]>(defaultBlocks);
+  const [funnelBlocks, setFunnelBlocks] = useState<BlockPref[]>(defaultFunnelBlocks);
+  const funnelLayout = tab === "funnel";
+  const blocks = funnelLayout ? funnelBlocks : overviewBlocks;
   const [dragId, setDragId] = useState<BlockId | null>(null);
   const [kpis, setKpisState] = useState(defaultKpis);
   const [dragKpi, setDragKpi] = useState<KpiId | null>(null);
@@ -451,9 +509,9 @@ function Utm7() {
     setKpis(next);
   };
   const setBlocks = (next: BlockPref[]) => {
-    setBlocksState(next);
+    (funnelLayout ? setFunnelBlocks : setOverviewBlocks)(next);
     try {
-      localStorage.setItem(BLOCKS_KEY, JSON.stringify(next));
+      localStorage.setItem(funnelLayout ? FUNNEL_BLOCKS_KEY : BLOCKS_KEY, JSON.stringify(next));
     } catch {}
   };
   const moveBlock = (id: BlockId, to: number) => {
@@ -526,7 +584,13 @@ function Utm7() {
       )
         setSortState(savedSort);
       setKpisState(loadKpis(JSON.parse(localStorage.getItem(KPIS_KEY) || "null")));
-      setBlocksState(loadBlocks(JSON.parse(localStorage.getItem(BLOCKS_KEY) || "null")));
+      setOverviewBlocks(loadBlocks(JSON.parse(localStorage.getItem(BLOCKS_KEY) || "null")));
+      setFunnelBlocks(
+        loadBlocks(
+          JSON.parse(localStorage.getItem(FUNNEL_BLOCKS_KEY) || "null"),
+          defaultFunnelBlocks,
+        ),
+      );
     } catch {}
   }, []);
   const allowed = Boolean(profile?.active && profile.is_admin);
@@ -911,7 +975,7 @@ function Utm7() {
               </p>
             </div>
             <div className="u-heading-actions">
-              {tab === "overview" && (
+              {(tab === "overview" || tab === "funnel") && (
                 <button className="u-button u-layout-trigger" onClick={() => setLayoutDialog(true)}>
                   <Settings2 size={16} />
                   Organizar painel
@@ -1081,13 +1145,7 @@ function Utm7() {
                       .filter((k) => k.visible)
                       .map((k) => {
                         const def = kpiDefs(m!, hasMeta, balanceView)[k.id];
-                        return (
-                          <Kpi
-                            key={k.id}
-                            label={kpiLabels[k.id]}
-                            {...def}
-                          />
-                        );
+                        return <Kpi key={k.id} label={kpiLabels[k.id]} {...def} />;
                       })}
                   </div>
                   <div className="u-chart-grid u-overview-grid">
@@ -1172,6 +1230,13 @@ function Utm7() {
                           text="Use o novo código de Parâmetros de URL nos anúncios (Configurações)."
                         />
                       )}
+                    </section>
+                    <section className="u-panel" style={blockStyle("reading")}>
+                      <PanelTitle
+                        title="Leitura da página"
+                        sub="Até onde as visitas rolaram a landing page"
+                      />
+                      <MiniFunnel metrics={m!} hasMeta={hasMeta} steps={readingSteps(m!)} />
                     </section>
                     <section className="u-panel u-chart-panel" style={blockStyle("chart")}>
                       <PanelTitle
@@ -1329,7 +1394,9 @@ function Utm7() {
                             setSelections((all) => ({
                               ...all,
                               [parentFilter.from]: new Set<string>(),
-                              ...(parentFilter.from === "campaign" ? { adset: new Set<string>() } : {}),
+                              ...(parentFilter.from === "campaign"
+                                ? { adset: new Set<string>() }
+                                : {}),
                             }))
                           }
                         >
@@ -1526,18 +1593,20 @@ function Utm7() {
                               >
                                 {c.key === "status" ? (
                                   <span className="u-status-cell">
-                                    {/^\d{5,30}$/.test(r.id) && hasMeta && Boolean(connectionId) && (
-                                      <button
-                                        role="switch"
-                                        aria-checked={r.status === "ACTIVE"}
-                                        aria-label={`${r.status === "ACTIVE" ? "Desativar" : "Ativar"} ${r.name}`}
-                                        title={r.status === "ACTIVE" ? "Desativar" : "Ativar"}
-                                        className={`u-switch ${r.status === "ACTIVE" ? "on" : ""}`}
-                                        onClick={() => toggleOne(r)}
-                                      >
-                                        <i />
-                                      </button>
-                                    )}
+                                    {/^\d{5,30}$/.test(r.id) &&
+                                      hasMeta &&
+                                      Boolean(connectionId) && (
+                                        <button
+                                          role="switch"
+                                          aria-checked={r.status === "ACTIVE"}
+                                          aria-label={`${r.status === "ACTIVE" ? "Desativar" : "Ativar"} ${r.name}`}
+                                          title={r.status === "ACTIVE" ? "Desativar" : "Ativar"}
+                                          className={`u-switch ${r.status === "ACTIVE" ? "on" : ""}`}
+                                          onClick={() => toggleOne(r)}
+                                        >
+                                          <i />
+                                        </button>
+                                      )}
                                     <span
                                       className={`u-status ${r.status === "ACTIVE" ? "active" : ""}`}
                                     >
@@ -1607,8 +1676,8 @@ function Utm7() {
               )}
               {tab === "funnel" && (
                 <>
-                  <div className="u-funnel-grid">
-                    <section className="u-panel">
+                  <div className="u-funnel-grid u-overview-grid">
+                    <section className="u-panel" style={blockStyle("journey")}>
                       <PanelTitle
                         title="Jornada de compra"
                         sub="Da primeira visita ao pagamento aprovado"
@@ -1630,7 +1699,7 @@ function Utm7() {
                         </div>
                       </div>
                     </section>
-                    <section className="u-panel">
+                    <section className="u-panel" style={blockStyle("vsl")}>
                       <PanelTitle
                         title="Retenção da VSL"
                         sub="Eventos registrados pelo player da landing page"
@@ -1664,60 +1733,47 @@ function Utm7() {
                         diferentes podem causar pequenas diferenças.
                       </p>
                     </section>
-                    <section className="u-panel">
+                    <section className="u-panel" style={blockStyle("reading")}>
                       <PanelTitle
                         title="Leitura da página"
                         sub="Até onde as visitas rolaram a landing page"
                       />
-                      <MiniFunnel
-                        metrics={m!}
-                        hasMeta={hasMeta}
-                        steps={(
-                          [
-                            ["Visitas", "visitors"],
-                            ["25%", "read25"],
-                            ["50%", "read50"],
-                            ["Viu os planos", "readPlans"],
-                            ["75%", "read75"],
-                            ["Fim da página", "read100"],
-                          ] as const
-                        ).map(([label, k]) => ({ label, value: Number(m![k] ?? 0) }))}
-                      />
+                      <MiniFunnel metrics={m!} hasMeta={hasMeta} steps={readingSteps(m!)} />
                       <p className="u-note">
-                        Percentuais sobre as visitas únicas. Cada marco conta uma vez por navegador e
-                        dia; só aparecem dados de LPs que enviam os eventos de leitura.
+                        Percentuais sobre as visitas únicas. Cada marco conta uma vez por navegador
+                        e dia; só aparecem dados de LPs que enviam os eventos de leitura.
+                      </p>
+                    </section>
+                    <section className="u-panel" style={blockStyle("quality")}>
+                      <PanelTitle
+                        title="Qualidade da atribuição"
+                        sub="O que os dados conseguem identificar"
+                      />
+                      <div className="u-quality-grid">
+                        <div>
+                          <strong>{integer(data.quality.knownVisitorCount)}</strong>
+                          <span>Visitas únicas/dia identificadas</span>
+                        </div>
+                        <div>
+                          <strong>{integer(data.quality.unidentifiable)}</strong>
+                          <span>PageViews sem ID persistente</span>
+                        </div>
+                        <div>
+                          <strong>{integer(data.quality.unattributedPurchases)}</strong>
+                          <span>Compras sem anúncio identificado</span>
+                        </div>
+                        <div>
+                          <strong>{integer(data.quality.excludedDiagnostics)}</strong>
+                          <span>Eventos de teste ignorados na fonte</span>
+                        </div>
+                      </div>
+                      <p className="u-note">
+                        PageViews brutos: {integer(m!.pageViews)}. Identificadores são do navegador;
+                        não representam pessoas únicas entre dispositivos. Testes são excluídos pela
+                        identificação técnica do evento.
                       </p>
                     </section>
                   </div>
-                  <section className="u-panel">
-                    <PanelTitle
-                      title="Qualidade da atribuição"
-                      sub="O que os dados conseguem identificar"
-                    />
-                    <div className="u-quality-grid">
-                      <div>
-                        <strong>{integer(data.quality.knownVisitorCount)}</strong>
-                        <span>Visitas únicas/dia identificadas</span>
-                      </div>
-                      <div>
-                        <strong>{integer(data.quality.unidentifiable)}</strong>
-                        <span>PageViews sem ID persistente</span>
-                      </div>
-                      <div>
-                        <strong>{integer(data.quality.unattributedPurchases)}</strong>
-                        <span>Compras sem anúncio identificado</span>
-                      </div>
-                      <div>
-                        <strong>{integer(data.quality.excludedDiagnostics)}</strong>
-                        <span>Eventos de teste ignorados na fonte</span>
-                      </div>
-                    </div>
-                    <p className="u-note">
-                      PageViews brutos: {integer(m!.pageViews)}. Identificadores são do navegador;
-                      não representam pessoas únicas entre dispositivos. Testes são excluídos pela
-                      identificação técnica do evento.
-                    </p>
-                  </section>
                 </>
               )}
               {tab === "offers" && (
@@ -1964,49 +2020,59 @@ function Utm7() {
             Arraste para reordenar, escolha o tamanho e quais blocos aparecem. Fica salvo neste
             navegador. No celular, os blocos ficam um abaixo do outro.
           </DialogDescription>
-          <h3 className="u-editor-heading">Cards de métricas</h3>
-          <ol className="u-block-editor u-kpi-editor">
-            {kpis.map((k, i) => (
-              <li
-                key={k.id}
-                draggable
-                onDragStart={() => setDragKpi(k.id)}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  if (dragKpi && dragKpi !== k.id) moveKpi(dragKpi, i);
-                }}
-                onDragEnd={() => setDragKpi(null)}
-                className={`${dragKpi === k.id ? "dragging" : ""} ${k.visible ? "" : "off"}`}
-              >
-                <GripVertical size={16} className="u-block-grip" aria-hidden />
-                <span className="u-block-name">
-                  <strong>{kpiLabels[k.id]}</strong>
-                </span>
-                <span className="u-block-controls">
-                  <button aria-label="Subir" disabled={i === 0} onClick={() => moveKpi(k.id, i - 1)}>
-                    <ChevronUp size={15} />
-                  </button>
-                  <button
-                    aria-label="Descer"
-                    disabled={i === kpis.length - 1}
-                    onClick={() => moveKpi(k.id, i + 1)}
-                  >
-                    <ChevronDown size={15} />
-                  </button>
-                  <label className="u-block-toggle">
-                    <input
-                      type="checkbox"
-                      checked={k.visible}
-                      onChange={(e) =>
-                        setKpis(kpis.map((x) => (x.id === k.id ? { ...x, visible: e.target.checked } : x)))
-                      }
-                    />
-                    Exibir
-                  </label>
-                </span>
-              </li>
-            ))}
-          </ol>
+          {!funnelLayout && <h3 className="u-editor-heading">Cards de métricas</h3>}
+          {!funnelLayout && (
+            <ol className="u-block-editor u-kpi-editor">
+              {kpis.map((k, i) => (
+                <li
+                  key={k.id}
+                  draggable
+                  onDragStart={() => setDragKpi(k.id)}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (dragKpi && dragKpi !== k.id) moveKpi(dragKpi, i);
+                  }}
+                  onDragEnd={() => setDragKpi(null)}
+                  className={`${dragKpi === k.id ? "dragging" : ""} ${k.visible ? "" : "off"}`}
+                >
+                  <GripVertical size={16} className="u-block-grip" aria-hidden />
+                  <span className="u-block-name">
+                    <strong>{kpiLabels[k.id]}</strong>
+                  </span>
+                  <span className="u-block-controls">
+                    <button
+                      aria-label="Subir"
+                      disabled={i === 0}
+                      onClick={() => moveKpi(k.id, i - 1)}
+                    >
+                      <ChevronUp size={15} />
+                    </button>
+                    <button
+                      aria-label="Descer"
+                      disabled={i === kpis.length - 1}
+                      onClick={() => moveKpi(k.id, i + 1)}
+                    >
+                      <ChevronDown size={15} />
+                    </button>
+                    <label className="u-block-toggle">
+                      <input
+                        type="checkbox"
+                        checked={k.visible}
+                        onChange={(e) =>
+                          setKpis(
+                            kpis.map((x) =>
+                              x.id === k.id ? { ...x, visible: e.target.checked } : x,
+                            ),
+                          )
+                        }
+                      />
+                      Exibir
+                    </label>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
           <h3 className="u-editor-heading">Blocos</h3>
           <ol className="u-block-editor">
             {blocks.map((b, i) => (
@@ -2061,7 +2127,9 @@ function Utm7() {
                       checked={b.visible}
                       onChange={(e) =>
                         setBlocks(
-                          blocks.map((x) => (x.id === b.id ? { ...x, visible: e.target.checked } : x)),
+                          blocks.map((x) =>
+                            x.id === b.id ? { ...x, visible: e.target.checked } : x,
+                          ),
                         )
                       }
                     />
@@ -2074,8 +2142,11 @@ function Utm7() {
           <button
             className="u-text-button"
             onClick={() => {
-              setBlocks(defaultBlocks);
-              setKpis(defaultKpis);
+              if (funnelLayout) setBlocks(defaultFunnelBlocks);
+              else {
+                setBlocks(defaultBlocks);
+                setKpis(defaultKpis);
+              }
             }}
           >
             Restaurar padrão
@@ -2599,6 +2670,19 @@ function Empty({ title, text }: { title: string; text: string }) {
     </div>
   );
 }
+function readingSteps(m: Metrics) {
+  return (
+    [
+      ["Visitas", "visitors"],
+      ["25%", "read25"],
+      ["50%", "read50"],
+      ["Viu os planos", "readPlans"],
+      ["75%", "read75"],
+      ["Fim da página", "read100"],
+    ] as const
+  ).map(([label, k]) => ({ label, value: Number(m[k] ?? 0) }));
+}
+
 function MiniFunnel({
   metrics: m,
   hasMeta,
@@ -2612,19 +2696,19 @@ function MiniFunnel({
   const rows = steps
     ? steps
     : hasMeta
-    ? [
-        { label: "Cliques no link", value: m.clicks },
-        { label: "Vis. página (Meta)", value: m.metaLpViews },
-        { label: "IC", value: m.checkouts },
-        { label: "Compras iniciadas", value: m.paymentAttempts },
-        { label: "Compras aprovadas", value: m.purchases },
-      ]
-    : [
-        { label: "Visitas únicas/dia", value: m.visitors },
-        { label: "IC", value: m.checkouts },
-        { label: "Compras iniciadas", value: m.paymentAttempts },
-        { label: "Compras aprovadas", value: m.purchases },
-      ];
+      ? [
+          { label: "Cliques no link", value: m.clicks },
+          { label: "Vis. página (Meta)", value: m.metaLpViews },
+          { label: "IC", value: m.checkouts },
+          { label: "Compras iniciadas", value: m.paymentAttempts },
+          { label: "Compras aprovadas", value: m.purchases },
+        ]
+      : [
+          { label: "Visitas únicas/dia", value: m.visitors },
+          { label: "IC", value: m.checkouts },
+          { label: "Compras iniciadas", value: m.paymentAttempts },
+          { label: "Compras aprovadas", value: m.purchases },
+        ];
   const graph = funnelGeometry(rows.map((r) => r.value));
   return (
     <figure className="u-graphic-funnel">
@@ -2679,12 +2763,14 @@ function MiniFunnel({
           </ol>
         </div>
       </div>
-      <figcaption>
-        Percentuais sobre {hasMeta ? "os cliques" : "as visitas"}.{" "}
-        {hasMeta
-          ? "Cliques e visitas: Meta Ads · IC e pagamentos: rastreamento no Sheets."
-          : "Visitas, IC e pagamentos registrados no Sheets."}
-      </figcaption>
+      {!steps && (
+        <figcaption>
+          Percentuais sobre {hasMeta ? "os cliques" : "as visitas"}.{" "}
+          {hasMeta
+            ? "Cliques e visitas: Meta Ads · IC e pagamentos: rastreamento no Sheets."
+            : "Visitas, IC e pagamentos registrados no Sheets."}
+        </figcaption>
+      )}
     </figure>
   );
 }
@@ -2913,4 +2999,3 @@ function BudgetForm({
     </form>
   );
 }
-
