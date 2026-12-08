@@ -2811,3 +2811,10 @@ body:has(.utm7-app[data-u-theme="dark"]) [data-sonner-toast][data-type="error"] 
   color: var(--u-muted);
   font-variant-numeric: tabular-nums;
 }
+
+/* Sem barra superior no desktop: tema e ajuda ficam no rodapé da barra lateral. */
+@media (min-width: 701px) {
+  .u-topbar {
+    display: none;
+  }
+}

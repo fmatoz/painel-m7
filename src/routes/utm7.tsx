@@ -957,6 +957,20 @@ function Utm7() {
             <ArrowUpRight size={15} className="u-nav-text" />
           </a>
           <button
+            title={collapsed ? (theme === "dark" ? "Tema claro" : "Tema escuro") : undefined}
+            aria-label={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"}
+            onClick={() => {
+              const next = theme === "dark" ? "light" : "dark";
+              setTheme(next);
+              try {
+                localStorage.setItem("utm7:theme", next);
+              } catch {}
+            }}
+          >
+            {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
+            <span className="u-nav-text">{theme === "dark" ? "Tema claro" : "Tema escuro"}</span>
+          </button>
+          <button
             onClick={() => setShowHelp(true)}
             title={collapsed ? "Como ler os números" : undefined}
           >
@@ -984,29 +998,6 @@ function Utm7() {
             <span>Workspace</span>
             <ChevronRight size={14} />
             <strong>{nav.find((n) => n.id === tab)?.label}</strong>
-          </div>
-          <div className="u-top-right">
-            <button
-              className="u-theme-toggle"
-              aria-label={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"}
-              onClick={() => {
-                const next = theme === "dark" ? "light" : "dark";
-                setTheme(next);
-                try {
-                  localStorage.setItem("utm7:theme", next);
-                } catch {}
-              }}
-            >
-              {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
-              <span>{theme === "dark" ? "Tema claro" : "Tema escuro"}</span>
-            </button>
-            <span className="u-access">
-              <ShieldCheck size={14} />
-              Acesso privado
-            </span>
-            <button className="u-icon-button" aria-label="Ajuda" onClick={() => setShowHelp(true)}>
-              <CircleHelp size={19} />
-            </button>
           </div>
         </header>
         <div className="u-content">
