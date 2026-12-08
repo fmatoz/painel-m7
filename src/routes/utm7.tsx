@@ -206,8 +206,8 @@ function kpiDefs(m: Metrics, hasMeta: boolean, balance: BalanceView = null) {
     arpu: { value: money(m.arpu), note: "Faturamento líquido ÷ vendas", icon: <ShoppingBag /> },
     purchases: { value: integer(m.purchases), note: "Pagamentos aprovados", icon: <ShoppingBag /> },
     pendingSales: {
-      value: integer(m.pendingSales),
-      note: `${money(m.pendingValue)} em Pix/boleto aguardando pagamento`,
+      value: money(m.pendingValue),
+      note: `${integer(m.pendingSales)} ${m.pendingSales === 1 ? "venda" : "vendas"} em Pix/boleto aguardando pagamento`,
       icon: <ShoppingBag />,
     },
     checkouts: { value: integer(m.checkouts), note: "Cliques no botão da oferta", icon: <MousePointer2 /> },
