@@ -2804,3 +2804,10 @@ body:has(.utm7-app[data-u-theme="dark"]) [data-sonner-toast][data-type="error"] 
 .u-filters .u-balance-chip {
   border-radius: 7px;
 }
+
+.u-flow-labels .u-flow-note {
+  font-style: normal;
+  font-size: 10px;
+  color: var(--u-muted);
+  font-variant-numeric: tabular-nums;
+}

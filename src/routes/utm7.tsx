@@ -2714,7 +2714,14 @@ function readingSteps(m: Metrics) {
       ["75%", "read75"],
       ["Fim da página", "read100"],
     ] as const
-  ).map(([label, k]) => ({ label, value: Number(m[k] ?? 0) }));
+  ).map(([label, k]) => ({
+    label,
+    value: Number(m[k] ?? 0),
+    note:
+      k === "readPlans"
+        ? `${integer(m.checkouts)} IC · ${m.readPlans ? pct((m.checkouts / m.readPlans) * 100) : "—"}`
+        : undefined,
+  }));
 }
 
 function MiniFunnel({
@@ -2724,7 +2731,7 @@ function MiniFunnel({
 }: {
   metrics: Metrics;
   hasMeta: boolean;
-  steps?: { label: string; value: number }[];
+  steps?: { label: string; value: number; note?: string }[];
 }) {
   const gradientId = useId().replace(/:/g, "");
   const rows = steps
@@ -2791,6 +2798,7 @@ function MiniFunnel({
               <li key={r.label}>
                 <strong>{integer(r.value)}</strong>
                 <span>{r.label}</span>
+                {"note" in r && r.note && <em className="u-flow-note">{r.note}</em>}
                 <small className="sr-only">{pct(graph.percentages[i])} da primeira etapa</small>
               </li>
             ))}
