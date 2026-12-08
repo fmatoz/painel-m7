@@ -192,16 +192,17 @@ export function buildDashboard(sheet, catalog, request) {
     if (offer && campaignId && !offer.campaign_ids?.length)
       campaignsByOffer.get(offer.id).add(campaignId);
   }
-  // Campanhas novas da conta, ainda sem visita rastreada: entram na oferta selecionada
-  // (quando é uma só e não tem lista fixa de campanhas).
-  if (selected.length === 1 && !selected[0].campaign_ids?.length) {
-    const assigned = new Set([...campaignsByOffer.values()].flatMap((set) => [...set]));
-    for (const s of adsets) {
-      const id = s.campaign?.id && String(s.campaign.id);
-      if (id && !assigned.has(id)) campaignsByOffer.get(selected[0].id).add(id);
-    }
-  }
+  // Campanhas novas da conta, ainda sem visita rastreada.
+  const assigned = new Set([...campaignsByOffer.values()].flatMap((set) => [...set]));
+  const unassigned = new Set(
+    adsets.map((s) => s.campaign?.id && String(s.campaign.id)).filter((id) => id && !assigned.has(id)),
+  );
+  // Uma oferta só, sem lista fixa: a campanha nova passa a ser dela.
+  if (selected.length === 1 && !selected[0].campaign_ids?.length)
+    for (const id of unassigned) campaignsByOffer.get(selected[0].id).add(id);
   const campaignIds = new Set(selected.flatMap((o) => [...campaignsByOffer.get(o.id)]));
+  // Vendo todas as ofertas: mostra a campanha nova mesmo sem dono definido.
+  if (!request.offer_id) for (const id of unassigned) campaignIds.add(id);
   const campaignOffer = (id) => offers.find((o) => campaignsByOffer.get(o.id)?.has(id));
   const resolve = (r) => {
     let campaign_id = idFrom(r.utm_campaign),
