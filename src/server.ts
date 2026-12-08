@@ -44,16 +44,34 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+// Endereço próprio da UTM7 (ex.: utm7-m7.vercel.app): abre direto nela, com ícone e manifest dela.
+const isUtm7Host = (url: URL) => url.hostname.startsWith("utm7");
+
+async function asUtm7App(response: Response): Promise<Response> {
+  if (!(response.headers.get("content-type") ?? "").includes("text/html")) return response;
+  const html = (await response.text())
+    .replaceAll("/manifest.webmanifest", "/utm7.webmanifest")
+    .replaceAll("/favicon-32.png", "/utm7-icon-192.png")
+    .replaceAll("/apple-touch-icon.png", "/utm7-icon-192.png");
+  const headers = new Headers(response.headers);
+  headers.delete("content-length");
+  return new Response(html, { status: response.status, headers });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
-      if (new URL(request.url).pathname.startsWith("/api/utm7/")) {
+      const url = new URL(request.url);
+      if (isUtm7Host(url) && (url.pathname === "/" || url.pathname === "/inicio"))
+        return Response.redirect(new URL("/utm7", url), 302);
+      if (url.pathname.startsWith("/api/utm7/")) {
         const { utm7Proxy } = await import("./lib/utm7-proxy.server.mjs");
         return await utm7Proxy(request);
       }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      const normalized = await normalizeCatastrophicSsrResponse(response);
+      return isUtm7Host(url) ? await asUtm7App(normalized) : normalized;
     } catch (error) {
       console.error(error);
       return new Response(renderErrorPage(), {
