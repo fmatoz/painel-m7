@@ -34,6 +34,10 @@
     {
       "name": "Financeiro",
       "url": "/financeiro"
+    },
+    {
+      "name": "UTM7",
+      "url": "/utm7"
     }
   ]
 }

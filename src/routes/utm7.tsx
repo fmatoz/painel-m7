@@ -81,6 +81,7 @@ export const Route = createFileRoute("/utm7")({
       { title: "UTM7 · Atribuição e performance" },
       { name: "robots", content: "noindex,nofollow" },
     ],
+    links: [{ rel: "icon", href: "/utm7-icon.svg", type: "image/svg+xml" }],
   }),
   component: Utm7,
 });
@@ -614,6 +615,16 @@ function Utm7() {
     setViewLoaded(true);
   }, []);
   const [viewLoaded, setViewLoaded] = useState(false);
+  // Manifesto próprio: permite instalar o UTM7 como app separado do Painel M7.
+  useEffect(() => {
+    const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+    if (!link) return;
+    const previous = link.href;
+    link.href = "/utm7.webmanifest";
+    return () => {
+      link.href = previous;
+    };
+  }, []);
   useEffect(() => {
     if (!viewLoaded) return;
     try {
