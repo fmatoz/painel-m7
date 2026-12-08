@@ -1669,8 +1669,10 @@ function Utm7() {
                         title="Leitura da página"
                         sub="Até onde as visitas rolaram a landing page"
                       />
-                      <div className="u-vsl-steps">
-                        {(
+                      <MiniFunnel
+                        metrics={m!}
+                        hasMeta={hasMeta}
+                        steps={(
                           [
                             ["Visitas", "visitors"],
                             ["25%", "read25"],
@@ -1679,21 +1681,8 @@ function Utm7() {
                             ["75%", "read75"],
                             ["Fim da página", "read100"],
                           ] as const
-                        ).map(([label, k]) => {
-                          const n = Number(m![k] ?? 0);
-                          const base = m!.visitors;
-                          return (
-                            <div key={k}>
-                              <span>{label}</span>
-                              <div>
-                                <i style={{ width: `${base ? Math.min(100, (n / base) * 100) : 0}%` }} />
-                              </div>
-                              <strong>{integer(n)}</strong>
-                              <small>{base ? pct((n / base) * 100) : "—"}</small>
-                            </div>
-                          );
-                        })}
-                      </div>
+                        ).map(([label, k]) => ({ label, value: Number(m![k] ?? 0) }))}
+                      />
                       <p className="u-note">
                         Percentuais sobre as visitas únicas. Cada marco conta uma vez por navegador e
                         dia; só aparecem dados de LPs que enviam os eventos de leitura.
@@ -2610,9 +2599,19 @@ function Empty({ title, text }: { title: string; text: string }) {
     </div>
   );
 }
-function MiniFunnel({ metrics: m, hasMeta }: { metrics: Metrics; hasMeta: boolean }) {
+function MiniFunnel({
+  metrics: m,
+  hasMeta,
+  steps,
+}: {
+  metrics: Metrics;
+  hasMeta: boolean;
+  steps?: { label: string; value: number }[];
+}) {
   const gradientId = useId().replace(/:/g, "");
-  const rows = hasMeta
+  const rows = steps
+    ? steps
+    : hasMeta
     ? [
         { label: "Cliques no link", value: m.clicks },
         { label: "Vis. página (Meta)", value: m.metaLpViews },
