@@ -186,10 +186,12 @@ export function buildDashboard(sheet, catalog, request) {
   const campaignsByOffer = new Map(
     offers.map((o) => [o.id, new Set((o.campaign_ids ?? []).map(String))]),
   );
+  // Campanha com visita rastreada para a oferta entra nela, a menos que outra oferta a liste.
+  const listed = new Set(offers.flatMap((o) => (o.campaign_ids ?? []).map(String)));
   for (const r of tracking) {
     const offer = findOffer(r);
     const campaignId = idFrom(r.utm_campaign);
-    if (offer && campaignId && !offer.campaign_ids?.length)
+    if (offer && campaignId && (!offer.campaign_ids?.length || !listed.has(campaignId)))
       campaignsByOffer.get(offer.id).add(campaignId);
   }
   // Campanhas novas da conta, ainda sem visita rastreada.
