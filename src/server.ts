@@ -52,7 +52,8 @@ async function asUtm7App(response: Response): Promise<Response> {
   const html = (await response.text())
     .replaceAll("/manifest.webmanifest", "/utm7.webmanifest")
     .replaceAll("/favicon-32.png", "/utm7-icon-192.png")
-    .replaceAll("/apple-touch-icon.png", "/utm7-icon-192.png");
+    .replaceAll("/apple-touch-icon.png", "/utm7-icon-192.png")
+    .replaceAll('content="Painel M7"', 'content="UTM7"');
   const headers = new Headers(response.headers);
   headers.delete("content-length");
   return new Response(html, { status: response.status, headers });

@@ -621,6 +621,21 @@ function Utm7() {
   // Manifesto próprio: permite instalar o UTM7 como app separado do Painel M7.
   // O painel reescreve o <head> ao hidratar; troca manifest e ícones depois disso.
   useEffect(() => {
+    // Safari guarda o manifest da primeira carga. Se a UTM7 foi aberta por navegação
+    // interna (manifest do M7), recarrega uma vez para o servidor entregar o da UTM7.
+    const first = document.querySelector('link[rel="manifest"]')?.getAttribute("href");
+    if (first && !first.includes("utm7") && !sessionStorage.getItem("utm7-reloaded")) {
+      sessionStorage.setItem("utm7-reloaded", "1");
+      window.location.reload();
+      return;
+    }
+    const metas: [string, string][] = [];
+    document
+      .querySelectorAll<HTMLMetaElement>('meta[name="application-name"], meta[name="apple-mobile-web-app-title"]')
+      .forEach((m) => {
+        metas.push([m.name, m.content]);
+        m.content = "UTM7";
+      });
     const swaps: [string, string][] = [
       ['link[rel="manifest"]', "/utm7.webmanifest"],
       ['link[rel="icon"]', "/utm7-icon.svg"],
@@ -639,6 +654,11 @@ function Utm7() {
           link.type = previous.type;
           if (previous.sizes) link.setAttribute("sizes", previous.sizes);
         });
+      });
+    for (const [name, content] of metas)
+      restore.push(() => {
+        const m = document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`);
+        if (m) m.content = content;
       });
     return () => restore.forEach((fn) => fn());
   }, []);
