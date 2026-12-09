@@ -2818,3 +2818,16 @@ body:has(.utm7-app[data-u-theme="dark"]) [data-sonner-toast][data-type="error"] 
     display: none;
   }
 }
+
+/* Chave desligada visível e chaves alinhadas na coluna Veiculação. */
+.u-status-cell {
+  display: flex;
+  justify-content: flex-start;
+}
+.u-switch {
+  background: color-mix(in oklch, var(--u-muted) 45%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--u-muted) 40%, transparent);
+}
+.u-switch:not(.on) i {
+  background: color-mix(in oklch, white 80%, var(--u-muted));
+}
