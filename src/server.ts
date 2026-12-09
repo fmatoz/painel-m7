@@ -71,7 +71,10 @@ export default {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       const normalized = await normalizeCatastrophicSsrResponse(response);
-      return isUtm7Host(url) ? await asUtm7App(normalized) : normalized;
+      // A página /utm7 já sai do servidor com o manifest dela, para o "adicionar à tela inicial" abrir nela.
+      return isUtm7Host(url) || url.pathname.startsWith("/utm7")
+        ? await asUtm7App(normalized)
+        : normalized;
     } catch (error) {
       console.error(error);
       return new Response(renderErrorPage(), {
