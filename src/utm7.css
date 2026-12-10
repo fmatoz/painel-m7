@@ -2831,3 +2831,22 @@ body:has(.utm7-app[data-u-theme="dark"]) [data-sonner-toast][data-type="error"] 
 .u-switch:not(.on) i {
   background: color-mix(in oklch, white 80%, var(--u-muted));
 }
+
+/* Ao vivo */
+.u-live-panel{padding:16px}
+.u-live-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.u-live-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid var(--u-line);background:transparent;color:var(--u-muted);font-size:13px;cursor:pointer;opacity:.6}
+.u-live-chip.on{opacity:1;color:var(--u-ink);background:var(--u-surface)}
+.u-live-chip strong{font-variant-numeric:tabular-nums}
+.u-live-panel .u-table-wrap{overflow:auto;max-height:70vh}
+.u-live-table{width:100%;border-collapse:collapse;font-size:13px}
+.u-live-table th{position:sticky;top:0;background:var(--u-card);text-align:left;color:var(--u-muted);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--u-line);white-space:nowrap}
+.u-live-table td{padding:8px 10px;border-bottom:1px solid var(--u-line);color:var(--u-body);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.u-live-when{font-variant-numeric:tabular-nums;color:var(--u-muted)}
+.u-live-tag{display:inline-block;padding:2px 9px;border-radius:6px;font-weight:600;font-size:12px;background:var(--u-surface);color:var(--u-ink)}
+.u-live-tag.ic,.u-live-chip.ic.on{color:var(--u-blue)}
+.u-live-tag.pix,.u-live-chip.pix.on{color:#f5c26b}
+.u-live-tag.sale,.u-live-chip.sale.on{color:var(--u-positive)}
+.u-live-tag.sale{background:color-mix(in srgb,var(--u-positive) 15%,transparent)}
+.u-live-lead{font-family:ui-monospace,Consolas,monospace;font-size:12px;padding:2px 8px;border-radius:6px;border:1px solid var(--u-line);background:var(--u-accent-bg);color:var(--u-accent);cursor:pointer}
+.u-live-chip.lead{color:var(--u-accent)}

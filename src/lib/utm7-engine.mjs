@@ -308,6 +308,18 @@ export function buildDashboard(sheet, catalog, request) {
       placements.set(name, { name, pageViews: 0, checkouts: 0, purchases: 0, revenue: 0 });
     placements.get(name)[field] += value;
   };
+  // Feed "Ao vivo": eventos um a um, com a mesma filtragem dos totais.
+  const live = [];
+  const leadOf = new Map(); // click_id -> id do navegador, para ligar vendas ao mesmo lead
+  // Código curto e estável por lead (hash), sem expor o id do navegador.
+  const leadCode = (id) => {
+    if (!id) return "";
+    let h = 2166136261;
+    for (const c of String(id)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    return (h >>> 0).toString(36).toUpperCase().padStart(6, "0").slice(-6);
+  };
+  const pushLive = (r, event, a, placement, lead, extra = {}) =>
+    live.push({ timestamp: String(r.timestamp || r.data || ""), event, ...a, placement, lead: leadCode(lead), ...extra });
   let unidentifiable = 0,
     unattributedCheckouts = 0;
   const eventIds = new Set();
@@ -341,6 +353,9 @@ export function buildDashboard(sheet, catalog, request) {
     const browser = String(r.event_id).match(/__vid_([A-Za-z0-9_-]{8,100})$/)?.[1];
     const identity = browser || r.click_id || r.event_id;
     const placement = placementOf(r) || byClick.get(r.click_id)?.placement || "";
+    if (browser && r.click_id) leadOf.set(r.click_id, browser);
+    if (r.event === "page_view" || r.event === "initiate_checkout")
+      pushLive(r, r.event, a, placement, browser || r.click_id || "");
     if (r.event === "page_view") {
       add("pageViews", 1, date, a);
       place(placement, "pageViews");
@@ -457,6 +472,16 @@ export function buildDashboard(sheet, catalog, request) {
       attributed: Boolean(a.ad_id),
     });
   }
+  for (const r of new Set([...attempts.values(), ...paid.values()])) {
+    const isPaid = paid.get(String(r.payment_id).trim()) === r;
+    if (!isPaid && String(r.event).toLowerCase() !== "pix_gerado") continue;
+    const { a, offer, date } = salesContext(r);
+    if (!isSelected(offer) || !inPeriod(date) || !matches(a)) continue;
+    pushLive(r, isPaid ? "purchase" : "pix_gerado", a,
+      placementOf(r) || byClick.get(r.click_id)?.placement || "",
+      leadOf.get(r.click_id) || r.click_id || "",
+      { value: number(r.value_gross) });
+  }
   for (const [payment, r] of reversed) {
     const enriched = { ...paid.get(payment) };
     for (const [key, value] of Object.entries(r)) if (value !== "") enriched[key] = value;
@@ -519,6 +544,21 @@ export function buildDashboard(sheet, catalog, request) {
     placements: [...placements.values()].sort(
       (a, b) => b.purchases - a.purchases || b.checkouts - a.checkouts || b.pageViews - a.pageViews,
     ),
+    live: (() => {
+      const name = new Map();
+      for (const level of ["campaign", "adset", "ad"])
+        for (const g of groups[level].values()) name.set(level + g.id, g.name);
+      for (const [id, ad] of ads) if (!name.has("ad" + id)) name.set("ad" + id, ad.name);
+      return live
+        .sort((x, y) => y.timestamp.localeCompare(x.timestamp))
+        .slice(0, 400)
+        .map((e) => ({
+          ...e,
+          campaign: name.get("campaign" + e.campaign_id) || e.campaign_id || "",
+          adset: name.get("adset" + e.adset_id) || e.adset_id || "",
+          ad: name.get("ad" + e.ad_id) || e.ad_id || "",
+        }));
+    })(),
     recentSales: recent
       .sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp)))
       .slice(0, 8),

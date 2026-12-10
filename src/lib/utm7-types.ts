@@ -114,6 +114,19 @@ export type DashboardData = {
     revenue: number;
   };
   campaignIds: string[];
+  live?: {
+    timestamp: string;
+    event: "page_view" | "initiate_checkout" | "pix_gerado" | "purchase";
+    campaign_id: string;
+    adset_id: string;
+    ad_id: string;
+    campaign: string;
+    adset: string;
+    ad: string;
+    placement: string;
+    lead: string;
+    value?: number;
+  }[];
   account?: {
     prepaid: boolean;
     available: number | null;

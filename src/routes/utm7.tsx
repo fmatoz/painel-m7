@@ -42,6 +42,7 @@ import {
   Target,
   TrendingUp,
   X,
+  Radio,
 } from "lucide-react";
 import {
   Area,
@@ -116,7 +117,7 @@ const shift = (date: string, days: number) => {
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 };
-type Tab = "overview" | "campaigns" | "funnel" | "whatsapp" | "offers" | "settings";
+type Tab = "overview" | "live" | "campaigns" | "funnel" | "whatsapp" | "offers" | "settings";
 type BlockId =
   "chart" | "funnel" | "creatives" | "sales" | "reading" | "journey" | "vsl" | "quality";
 type BlockPref = { id: BlockId; size: "half" | "full"; visible: boolean };
@@ -429,6 +430,7 @@ const defaultCols = [
 ];
 const nav = [
   { id: "overview", label: "Visão geral", icon: BarChart3 },
+  { id: "live", label: "Ao vivo", icon: Radio },
   { id: "campaigns", label: "Campanhas", icon: Layers3 },
   { id: "funnel", label: "Funil e VSL", icon: Filter },
   { id: "whatsapp", label: "Recuperação WhatsApp", icon: MessageCircle },
@@ -601,7 +603,7 @@ function Utm7() {
       // Escolhas da última visita
       const view = JSON.parse(localStorage.getItem(VIEW_KEY) || "null");
       if (view && typeof view === "object") {
-        if (["overview", "campaigns", "funnel", "whatsapp", "offers", "settings"].includes(view.tab))
+        if (["overview", "live", "campaigns", "funnel", "whatsapp", "offers", "settings"].includes(view.tab))
           setTab(view.tab);
         if (["campaign", "adset", "ad"].includes(view.level)) setLevel(view.level);
         if (typeof view.offerId === "string") setOfferId(view.offerId);
@@ -728,7 +730,7 @@ function Utm7() {
       normalizeDashboard(
         await utm7Api<DashboardData>({ action: "dashboard", ...params }),
       ) as DashboardData,
-    refetchInterval: 60000,
+    refetchInterval: tab === "live" ? 20000 : 60000,
     retry: 1,
   });
   const data = query.data,
@@ -1060,7 +1062,9 @@ function Utm7() {
             <div>
               <div className="u-eyebrow">ATRIBUIÇÃO + PERFORMANCE</div>
               <h1>
-                {tab === "overview"
+                {tab === "live"
+                  ? "Quem está chegando agora."
+                  : tab === "overview"
                   ? "Cada clique conta."
                   : tab === "campaigns"
                     ? "Controle da operação."
@@ -1073,7 +1077,9 @@ function Utm7() {
                         : "Suas fontes de dados."}
               </h1>
               <p>
-                {tab === "overview"
+                {tab === "live"
+                  ? "Cada visita, checkout, Pix e venda, com a origem no anúncio. Atualiza a cada 20 segundos."
+                  : tab === "overview"
                   ? "Veja o que gera atenção, intenção e vendas de verdade."
                   : tab === "campaigns"
                     ? "Compare seus criativos e encontre onde o investimento faz sentido."
@@ -1471,6 +1477,7 @@ function Utm7() {
                   </div>
                 </>
               )}
+              {tab === "live" && data && <LiveFeed events={data.live ?? []} />}
               {tab === "campaigns" && (
                 <section className="u-panel u-campaign-panel">
                   <div className="u-table-toolbar">
@@ -3227,5 +3234,98 @@ function BudgetForm({
         {saving ? "Confirmando na Meta…" : "Confirmar alteração na Meta"}
       </button>
     </form>
+  );
+}
+
+const LIVE_EVENTS = {
+  page_view: { label: "Page view", cls: "pv" },
+  initiate_checkout: { label: "Checkout (IC)", cls: "ic" },
+  pix_gerado: { label: "Pix gerado", cls: "pix" },
+  purchase: { label: "Venda", cls: "sale" },
+} as const;
+type LiveEvent = NonNullable<DashboardData["live"]>[number];
+
+function LiveFeed({ events }: { events: LiveEvent[] }) {
+  const [types, setTypes] = useState<string[]>(Object.keys(LIVE_EVENTS));
+  const [lead, setLead] = useState("");
+  const shown = events.filter((e) => types.includes(e.event) && (!lead || e.lead === lead));
+  const counts = (k: string) => events.filter((e) => e.event === k && (!lead || e.lead === lead)).length;
+  const when = (t: string) => {
+    const m = t.match(/(d{4})-(d{2})-(d{2})[ T](d{2}):(d{2})(?::(d{2}))?/);
+    return m ? `${m[3]}/${m[2]} ${m[4]}:${m[5]}${m[6] ? ":" + m[6] : ""}` : t;
+  };
+  return (
+    <section className="u-panel u-live-panel">
+      <div className="u-live-toolbar">
+        {Object.entries(LIVE_EVENTS).map(([k, v]) => (
+          <button
+            key={k}
+            className={`u-live-chip ${v.cls} ${types.includes(k) ? "on" : ""}`}
+            onClick={() =>
+              setTypes((t) => (t.includes(k) ? t.filter((x) => x !== k) : [...t, k]))
+            }
+          >
+            {v.label} <strong>{counts(k)}</strong>
+          </button>
+        ))}
+        {lead && (
+          <button className="u-live-chip lead on" onClick={() => setLead("")}>
+            Lead {lead} <X size={13} />
+          </button>
+        )}
+      </div>
+      {shown.length ? (
+        <div className="u-table-wrap">
+          <table className="u-live-table">
+            <thead>
+              <tr>
+                <th>Quando</th>
+                <th>Evento</th>
+                <th>Lead</th>
+                <th>Campanha</th>
+                <th>Conjunto</th>
+                <th>Criativo</th>
+                <th>Posicionamento</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((e, i) => (
+                <tr key={i}>
+                  <td className="u-live-when">{when(e.timestamp)}</td>
+                  <td>
+                    <span className={`u-live-tag ${LIVE_EVENTS[e.event]?.cls ?? ""}`}>
+                      {LIVE_EVENTS[e.event]?.label ?? e.event}
+                      {e.value ? ` · ${money(e.value)}` : ""}
+                    </span>
+                  </td>
+                  <td>
+                    {e.lead ? (
+                      <button
+                        className="u-live-lead"
+                        title="Ver só a jornada deste lead"
+                        onClick={() => setLead(lead === e.lead ? "" : e.lead)}
+                      >
+                        {e.lead}
+                      </button>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                  <td title={e.campaign}>{e.campaign || "—"}</td>
+                  <td title={e.adset}>{e.adset || "—"}</td>
+                  <td title={e.ad}>{e.ad || "—"}</td>
+                  <td>{e.placement ? e.placement.replace(/_/g, " ") : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <Empty
+          title="Nenhum evento no período"
+          text="Testes, bots e acessos sem anúncio ficam de fora, como no resto da UTM7."
+        />
+      )}
+    </section>
   );
 }
