@@ -97,6 +97,14 @@ export type DashboardData = {
     revenue: number;
   }[];
   whatsapp?: {
+    messages?: {
+      name: string;
+      at: string;
+      status: "sent" | "delivered" | "read" | "failed";
+      reply: string;
+      repliedAt: string;
+      bought: number | null;
+    }[];
     sent: number;
     delivered: number;
     read: number;

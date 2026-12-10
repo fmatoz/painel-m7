@@ -554,7 +554,11 @@ export function whatsappRecovery(sheet, request) {
   const sent = new Map();
   for (const r of wa)
     if (r.event === "sent" && r.wamid && inPeriod(dateKey(r.timestamp)) && !sent.has(r.wamid))
-      sent.set(r.wamid, { phone: last8(r.fone8), at: Date.parse(r.timestamp) || 0 });
+      sent.set(r.wamid, {
+        phone: last8(r.fone8),
+        at: Date.parse(r.timestamp) || 0,
+        name: String(r.nome ?? "").trim(),
+      });
   const withStatus = (status) =>
     new Set(wa.filter((r) => r.event === status && sent.has(r.wamid)).map((r) => r.wamid));
   const read = withStatus("read");
@@ -571,6 +575,7 @@ export function whatsappRecovery(sheet, request) {
   let recovered = 0,
     revenue = 0;
   const buyers = new Set();
+  const bought = new Map();
   for (const r of sales) {
     if (
       r.event !== "purchase" ||
@@ -583,10 +588,35 @@ export function whatsappRecovery(sheet, request) {
     const paidAt = number(r.event_time_unix) * 1000 || Date.parse(r.timestamp) || 0;
     if (sentAt == null || buyers.has(phone) || paidAt < sentAt) continue;
     buyers.add(phone);
+    bought.set(phone, number(r.value_gross));
     recovered++;
     revenue += number(r.value_gross);
   }
+  const statusOf = (wamid) =>
+    read.has(wamid) ? "read" : delivered.has(wamid) ? "delivered" : wa.some((r) => r.event === "failed" && r.wamid === wamid) ? "failed" : "sent";
+  const messages = [...sent.entries()]
+    .sort((a, b) => b[1].at - a[1].at)
+    .slice(0, 30)
+    .map(([wamid, s]) => {
+      const answers = wa
+        .filter(
+          (r) =>
+            (r.event === "reply" || r.event === "button") &&
+            last8(r.fone8) === s.phone &&
+            (Date.parse(r.timestamp) || 0) >= s.at,
+        )
+        .sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp)));
+      return {
+        name: s.name || answers[0]?.nome || "Sem nome",
+        at: new Date(s.at).toISOString(),
+        status: statusOf(wamid),
+        reply: String(answers[0]?.texto ?? ""),
+        repliedAt: answers[0]?.timestamp || "",
+        bought: bought.has(s.phone) ? bought.get(s.phone) : null,
+      };
+    });
   return {
+    messages,
     sent: sent.size,
     delivered: delivered.size,
     read: read.size,

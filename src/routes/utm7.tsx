@@ -1807,6 +1807,49 @@ function Utm7() {
                             icon={<Target size={16} />}
                           />
                         </div>
+                        {w.sent > 0 && (
+                          <section className="u-panel">
+                            <PanelTitle
+                              title="Últimas mensagens"
+                              sub="Quem recebeu, até onde foi e o que respondeu"
+                            />
+                            <div className="u-top-ads">
+                              {(w.messages ?? []).map((msg, i) => {
+                                const when = new Date(msg.at).toLocaleString("pt-BR", {
+                                  timeZone: "America/Sao_Paulo",
+                                  day: "2-digit",
+                                  month: "2-digit",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                });
+                                const label =
+                                  msg.bought != null
+                                    ? "Comprou"
+                                    : msg.reply
+                                      ? "Respondeu"
+                                      : {
+                                          read: "Lida",
+                                          delivered: "Entregue",
+                                          failed: "Não chegou",
+                                          sent: "Enviada",
+                                        }[msg.status];
+                                return (
+                                  <div key={msg.at + i}>
+                                    <span className="u-rank">{String(i + 1).padStart(2, "0")}</span>
+                                    <div>
+                                      <strong>{msg.name}</strong>
+                                      <small>
+                                        {when} · {label}
+                                        {msg.reply ? ` · “${msg.reply}”` : ""}
+                                      </small>
+                                    </div>
+                                    <strong>{msg.bought != null ? money(msg.bought) : label}</strong>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </section>
+                        )}
                         {!w.sent && (
                           <section className="u-panel">
                             <Empty

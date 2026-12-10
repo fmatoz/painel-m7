@@ -114,7 +114,7 @@ const sheets = add(
   "Ler tracking e vendas",
   {
     method: "GET",
-    url: "https://sheets.googleapis.com/v4/spreadsheets/1AlhIIhi8NXxImk5TB_GDLpRNvtpi96SpFN0lv8Cd8ww/values:batchGet?ranges=tracking!A1:T&ranges=vendas!A1:AI&ranges=whatsapp!A1:G",
+    url: "https://sheets.googleapis.com/v4/spreadsheets/1AlhIIhi8NXxImk5TB_GDLpRNvtpi96SpFN0lv8Cd8ww/values:batchGet?ranges=tracking!A1:T&ranges=vendas!A1:AI&ranges=whatsapp!A1:I",
     authentication: "predefinedCredentialType",
     nodeCredentialType: "googleSheetsOAuth2Api",
     options: {

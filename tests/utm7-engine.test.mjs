@@ -394,14 +394,14 @@ test("page reading milestones count once per browser and day, also from the even
 
 test("WhatsApp recovery counts sends, statuses, replies and purchases after the send", async () => {
   const wa = [
-    { timestamp: "2026-11-26T13:00:00Z", event: "sent", wamid: "w1", fone8: "11112222" },
-    { timestamp: "2026-11-26T13:00:00Z", event: "sent", wamid: "w2", fone8: "33334444" },
+    { timestamp: "2026-11-26T13:00:00Z", event: "sent", wamid: "w1", fone8: "11112222", nome: "Ana" },
+    { timestamp: "2026-11-26T13:00:00Z", event: "sent", wamid: "w2", fone8: "33334444", nome: "Bia" },
     { timestamp: "2026-11-26T13:00:00Z", event: "sent", wamid: "w3", fone8: "55556666" },
     { timestamp: "2026-11-26T13:01:00Z", event: "delivered", wamid: "w1", fone8: "11112222" },
     { timestamp: "2026-11-26T13:02:00Z", event: "read", wamid: "w1", fone8: "11112222" },
     { timestamp: "2026-11-26T13:02:00Z", event: "read", wamid: "w2", fone8: "33334444" },
     { timestamp: "2026-11-26T13:01:00Z", event: "failed", wamid: "w3", fone8: "55556666" },
-    { timestamp: "2026-11-26T13:05:00Z", event: "reply", wamid: "x", fone8: "11112222" },
+    { timestamp: "2026-11-26T13:05:00Z", event: "reply", wamid: "x", fone8: "11112222", texto: "quero sim" },
     { timestamp: "2026-11-26T13:05:00Z", event: "delivered", wamid: "other", fone8: "99998888" },
   ];
   const sales = [
@@ -415,6 +415,14 @@ test("WhatsApp recovery counts sends, statuses, replies and purchases after the 
     { valueRanges: [range("vendas", sales), range("whatsapp", wa)] },
     request,
   );
+  assert.equal(w.messages.length, 3);
+  const byPhone = Object.fromEntries(w.messages.map((x) => [x.name, x]));
+  assert.equal(byPhone.Ana.status, "read");
+  assert.equal(byPhone.Ana.reply, "quero sim");
+  assert.equal(byPhone.Ana.bought, 33.3);
+  assert.equal(byPhone.Bia.bought, null);
+  assert.equal(byPhone["Sem nome"].status, "failed");
+  delete w.messages;
   assert.deepEqual(w, {
     sent: 3,
     delivered: 2,
