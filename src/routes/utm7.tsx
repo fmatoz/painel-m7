@@ -615,11 +615,35 @@ function Utm7() {
           setSince(view.since);
           setUntil(view.until);
         } else if (typeof view.preset === "string") setRange(view.preset);
+        if (view.alt && typeof view.alt.preset === "string") altRange.current = view.alt;
       }
     } catch {}
     setViewLoaded(true);
   }, []);
   const [viewLoaded, setViewLoaded] = useState(false);
+  // A aba WhatsApp guarda o próprio período; as demais abas compartilham outro.
+  type SavedRange = { preset: string; since?: string; until?: string };
+  const altRange = useRef<SavedRange | null>(null);
+  const prevScope = useRef<string | null>(null);
+  useEffect(() => {
+    if (!viewLoaded) return;
+    const scope = tab === "whatsapp" ? "wa" : "main";
+    if (prevScope.current && prevScope.current !== scope) {
+      const next = altRange.current ?? { preset: scope === "wa" ? "7" : "today" };
+      altRange.current = { preset, since, until };
+      if (
+        next.preset === "custom" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(next.since ?? "") &&
+        /^\d{4}-\d{2}-\d{2}$/.test(next.until ?? "")
+      ) {
+        setPreset("custom");
+        setSince(next.since!);
+        setUntil(next.until!);
+      } else setRange(next.preset);
+    }
+    prevScope.current = scope;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, viewLoaded]);
   // Manifesto próprio: permite instalar o UTM7 como app separado do Painel M7.
   // O painel reescreve o <head> ao hidratar; troca manifest e ícones depois disso.
   useEffect(() => {
@@ -669,7 +693,16 @@ function Utm7() {
     try {
       localStorage.setItem(
         VIEW_KEY,
-        JSON.stringify({ tab, level, offerId, connectionId, preset, since, until }),
+        JSON.stringify({
+          tab,
+          level,
+          offerId,
+          connectionId,
+          preset,
+          since,
+          until,
+          alt: altRange.current,
+        }),
       );
     } catch {}
   }, [viewLoaded, tab, level, offerId, connectionId, preset, since, until]);
