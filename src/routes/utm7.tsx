@@ -3246,6 +3246,14 @@ const LIVE_EVENTS = {
 type LiveEvent = NonNullable<DashboardData["live"]>[number];
 // Projeto do Clarity da página de vendas: cada sessão é identificada com o código de lead.
 const CLARITY_PROJECT = "zo3xpji1sk";
+// Cor fixa por lead: o mesmo código sempre gera o mesmo tom (ângulo áureo espalha bem os tons).
+const leadHue = (lead: string) => {
+  let h = 0;
+  for (const c of lead) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return Math.round((h * 137.508) % 360);
+};
+const leadStyle = (lead: string) =>
+  ({ "--lead-hue": leadHue(lead) }) as React.CSSProperties;
 const clarityLink = (lead: string) =>
   `https://clarity.microsoft.com/projects/view/${CLARITY_PROJECT}/impressions?date=Last%2030%20days&CustomUserId=is%3B${encodeURIComponent(lead)}`;
 
@@ -3307,6 +3315,7 @@ function LiveFeed({ events }: { events: LiveEvent[] }) {
                     {e.lead ? (
                       <button
                         className="u-live-lead"
+                        style={leadStyle(e.lead)}
                         title="Ver só a jornada deste lead"
                         onClick={() => setLead(lead === e.lead ? "" : e.lead)}
                       >
