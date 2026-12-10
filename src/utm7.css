@@ -2850,3 +2850,6 @@ body:has(.utm7-app[data-u-theme="dark"]) [data-sonner-toast][data-type="error"] 
 .u-live-tag.sale{background:color-mix(in srgb,var(--u-positive) 15%,transparent)}
 .u-live-lead{font-family:ui-monospace,Consolas,monospace;font-size:12px;padding:2px 8px;border-radius:6px;border:1px solid var(--u-line);background:var(--u-accent-bg);color:var(--u-accent);cursor:pointer}
 .u-live-chip.lead{color:var(--u-accent)}
+
+.u-live-rec{color:var(--u-accent);font-weight:600;font-size:12px;text-decoration:none;white-space:nowrap}
+.u-live-rec:hover{text-decoration:underline}

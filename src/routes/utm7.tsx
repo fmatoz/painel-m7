@@ -3244,6 +3244,10 @@ const LIVE_EVENTS = {
   purchase: { label: "Venda", cls: "sale" },
 } as const;
 type LiveEvent = NonNullable<DashboardData["live"]>[number];
+// Projeto do Clarity da página de vendas: cada sessão é identificada com o código de lead.
+const CLARITY_PROJECT = "zo3xpji1sk";
+const clarityLink = (lead: string) =>
+  `https://clarity.microsoft.com/projects/view/${CLARITY_PROJECT}/impressions?date=Last%2030%20days&CustomUserId=is%3B${encodeURIComponent(lead)}`;
 
 function LiveFeed({ events }: { events: LiveEvent[] }) {
   const [types, setTypes] = useState<string[]>(Object.keys(LIVE_EVENTS));
@@ -3286,6 +3290,7 @@ function LiveFeed({ events }: { events: LiveEvent[] }) {
                 <th>Conjunto</th>
                 <th>Criativo</th>
                 <th>Posicionamento</th>
+                <th>Gravação</th>
               </tr>
             </thead>
             <tbody>
@@ -3315,6 +3320,21 @@ function LiveFeed({ events }: { events: LiveEvent[] }) {
                   <td title={e.adset}>{e.adset || "—"}</td>
                   <td title={e.ad}>{e.ad || "—"}</td>
                   <td>{e.placement ? e.placement.replace(/_/g, " ") : "—"}</td>
+                  <td>
+                    {e.lead ? (
+                      <a
+                        className="u-live-rec"
+                        href={clarityLink(e.lead)}
+                        target="_blank"
+                        rel="noreferrer"
+                        title="Abrir a gravação desta pessoa no Clarity"
+                      >
+                        Ver gravação
+                      </a>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
