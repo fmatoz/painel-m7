@@ -539,3 +539,60 @@ export function buildDashboard(sheet, catalog, request) {
   };
 }
 
+
+/**
+ * Recuperação de Pix pelo WhatsApp: envios do período (aba whatsapp), status da Meta,
+ * respostas e compras aprovadas do mesmo telefone depois do primeiro envio.
+ * Roda num nó próprio do n8n, depois de buildDashboard; não devolve identificadores.
+ */
+export function whatsappRecovery(sheet, request) {
+  const ranges = sheet?.valueRanges ?? [];
+  const wa = sheetRows(ranges.find((r) => /^'?whatsapp'?\!/.test(r.range)));
+  const sales = sheetRows(ranges.find((r) => /^'?vendas'?\!/.test(r.range)));
+  const last8 = (s) => String(s ?? "").replace(/\D+/g, "").slice(-8);
+  const inPeriod = (d) => d && d >= request.since && d <= request.until;
+  const sent = new Map();
+  for (const r of wa)
+    if (r.event === "sent" && r.wamid && inPeriod(dateKey(r.timestamp)) && !sent.has(r.wamid))
+      sent.set(r.wamid, { phone: last8(r.fone8), at: Date.parse(r.timestamp) || 0 });
+  const withStatus = (status) =>
+    new Set(wa.filter((r) => r.event === status && sent.has(r.wamid)).map((r) => r.wamid));
+  const read = withStatus("read");
+  const delivered = new Set([...withStatus("delivered"), ...read]);
+  const firstSend = new Map();
+  for (const s of sent.values())
+    if (s.phone && (!firstSend.has(s.phone) || s.at < firstSend.get(s.phone)))
+      firstSend.set(s.phone, s.at);
+  const replies = new Set(
+    wa
+      .filter((r) => (r.event === "reply" || r.event === "button") && firstSend.has(last8(r.fone8)))
+      .map((r) => last8(r.fone8)),
+  );
+  let recovered = 0,
+    revenue = 0;
+  const buyers = new Set();
+  for (const r of sales) {
+    if (
+      r.event !== "purchase" ||
+      !/^(paid|approved|completed|)$/i.test(r.payment_status ?? "") ||
+      !(number(r.value_gross) > 0)
+    )
+      continue;
+    const phone = last8(r.phone);
+    const sentAt = firstSend.get(phone);
+    const paidAt = number(r.event_time_unix) * 1000 || Date.parse(r.timestamp) || 0;
+    if (sentAt == null || buyers.has(phone) || paidAt < sentAt) continue;
+    buyers.add(phone);
+    recovered++;
+    revenue += number(r.value_gross);
+  }
+  return {
+    sent: sent.size,
+    delivered: delivered.size,
+    read: read.size,
+    failed: withStatus("failed").size,
+    replies: replies.size,
+    recovered,
+    revenue,
+  };
+}

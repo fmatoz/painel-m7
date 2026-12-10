@@ -96,6 +96,15 @@ export type DashboardData = {
     purchases: number;
     revenue: number;
   }[];
+  whatsapp?: {
+    sent: number;
+    delivered: number;
+    read: number;
+    failed: number;
+    replies: number;
+    recovered: number;
+    revenue: number;
+  };
   campaignIds: string[];
   account?: {
     prepaid: boolean;

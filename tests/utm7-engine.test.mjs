@@ -391,3 +391,42 @@ test("page reading milestones count once per browser and day, also from the even
   assert.equal(d.totals.read100, 1);
   assert.equal(d.totals.read50, 0);
 });
+
+test("WhatsApp recovery counts sends, statuses, replies and purchases after the send", async () => {
+  const wa = [
+    { timestamp: "2026-11-26T13:00:00Z", event: "sent", wamid: "w1", fone8: "11112222" },
+    { timestamp: "2026-11-26T13:00:00Z", event: "sent", wamid: "w2", fone8: "33334444" },
+    { timestamp: "2026-11-26T13:00:00Z", event: "sent", wamid: "w3", fone8: "55556666" },
+    { timestamp: "2026-11-26T13:01:00Z", event: "delivered", wamid: "w1", fone8: "11112222" },
+    { timestamp: "2026-11-26T13:02:00Z", event: "read", wamid: "w1", fone8: "11112222" },
+    { timestamp: "2026-11-26T13:02:00Z", event: "read", wamid: "w2", fone8: "33334444" },
+    { timestamp: "2026-11-26T13:01:00Z", event: "failed", wamid: "w3", fone8: "55556666" },
+    { timestamp: "2026-11-26T13:05:00Z", event: "reply", wamid: "x", fone8: "11112222" },
+    { timestamp: "2026-11-26T13:05:00Z", event: "delivered", wamid: "other", fone8: "99998888" },
+  ];
+  const sales = [
+    // pagou depois do envio: recuperada
+    sale({ payment_id: "p1", phone: "+55 11 91111-2222", value_gross: "33,30", event_time_unix: String(Date.parse("2026-11-26T14:00:00Z") / 1000) }),
+    // pagou antes do envio: não conta
+    sale({ payment_id: "p2", phone: "5511933334444", event_time_unix: String(Date.parse("2026-11-26T12:00:00Z") / 1000) }),
+  ];
+  const { whatsappRecovery } = await import("../src/lib/utm7-engine.mjs");
+  const w = whatsappRecovery(
+    { valueRanges: [range("vendas", sales), range("whatsapp", wa)] },
+    request,
+  );
+  assert.deepEqual(w, {
+    sent: 3,
+    delivered: 2,
+    read: 2,
+    failed: 1,
+    replies: 1,
+    recovered: 1,
+    revenue: 33.3,
+  });
+});
+
+test("WhatsApp recovery is empty without the whatsapp tab", async () => {
+  const { whatsappRecovery } = await import("../src/lib/utm7-engine.mjs");
+  assert.equal(whatsappRecovery({ valueRanges: [range("vendas", [sale()])] }, request).sent, 0);
+});

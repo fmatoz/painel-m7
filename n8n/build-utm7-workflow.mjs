@@ -114,7 +114,7 @@ const sheets = add(
   "Ler tracking e vendas",
   {
     method: "GET",
-    url: "https://sheets.googleapis.com/v4/spreadsheets/1AlhIIhi8NXxImk5TB_GDLpRNvtpi96SpFN0lv8Cd8ww/values:batchGet?ranges=tracking!A1:T&ranges=vendas!A1:AI",
+    url: "https://sheets.googleapis.com/v4/spreadsheets/1AlhIIhi8NXxImk5TB_GDLpRNvtpi96SpFN0lv8Cd8ww/values:batchGet?ranges=tracking!A1:T&ranges=vendas!A1:AI&ranges=whatsapp!A1:G",
     authentication: "predefinedCredentialType",
     nodeCredentialType: "googleSheetsOAuth2Api",
     options: {
@@ -139,6 +139,22 @@ const aggregate = code(
     `\nconst response=${ref(db)}.response;const sheet=$input.first().json;
 if(sheet.error)return [{json:{response:{ok:false,status:502,error:'Não foi possível ler o Sheets. Verifique acesso e armazenamento da conta Google.'}}}];
 return [{json:{response:{ok:true,data:buildDashboard(sheet,response.data,${request})}}}];`,
+);
+
+// Recuperação WhatsApp num nó pequeno e separado: só os helpers e whatsappRecovery do motor.
+const pick = (name) => {
+  const start = engine.indexOf(`function ${name}(`);
+  const end = engine.indexOf("\n}\n", start);
+  if (start < 0 || end < 0) throw new Error(`função ${name} não encontrada no motor`);
+  return engine.slice(start, end + 3);
+};
+const whatsapp = code(
+  "whatsapp",
+  "Somar recuperação WhatsApp",
+  ["number", "dateKey", "sheetRows", "whatsappRecovery"].map(pick).join("\n") +
+    `\nconst out=$input.first().json;const data=out.response?.data;
+if(out.response?.ok&&data&&typeof data==='object')data.whatsapp=whatsappRecovery($('Ler tracking e vendas').first().json,${request});
+return [{json:out}];`,
 );
 
 function metaGet(id, name, suffix, query, paginate = false) {
@@ -423,7 +439,8 @@ connect(dispatch, choose);
 connect(choose, route);
 connect(route, sheets, 0);
 connect(sheets, aggregate);
-connect(aggregate, respond);
+connect(aggregate, whatsapp);
+connect(whatsapp, respond);
 connect(route, account, 1);
 connect(account, sets);
 connect(sets, day);
@@ -472,6 +489,7 @@ const samples = {
   choose: { route: 4, response: { ok: false, status: 403 } },
   route: { route: 4, response: { ok: false, status: 403 } },
   aggregate: { response: { ok: true, data: {} } },
+  whatsapp: { response: { ok: true, data: {} } },
   save: { response: { ok: true, data: {} } },
   checkBudget: { route: 1, response: { ok: false, status: 409 } },
   budgetRoute: { route: 1, response: { ok: false, status: 409 } },
@@ -493,7 +511,7 @@ for (const l of links)
 sdk +=
   "\n.group('Acesso privado',[normalize,authenticate,identify,dispatch,choose,route],{description:'Valida sessão própria na VPS antes de consultar dados, sem dependência do Supabase.'})";
 sdk +=
-  "\n.group('Sheets e atribuição',[sheets,aggregate],{description:'Lê tracking e vendas, elimina testes e duplicatas e calcula o funil por anúncio.'})";
+  "\n.group('Sheets e atribuição',[sheets,aggregate,whatsapp],{description:'Lê tracking e vendas, elimina testes e duplicatas e calcula o funil por anúncio.'})";
 sdk +=
   "\n.group('Sincronização Meta',[account,sets,day,period_campaign,period_adset,period_ad,pack,save],{description:'Consulta a Marketing API por nível e período e salva cache sem expor o token ao navegador.'})";
 sdk +=

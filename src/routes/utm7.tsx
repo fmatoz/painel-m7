@@ -1304,6 +1304,55 @@ function Utm7() {
                         />
                       )}
                     </section>
+                    <section className="u-panel" style={blockStyle("funnel")}>
+                      <PanelTitle
+                        title="Recuperação WhatsApp"
+                        sub="Pix não pagos que receberam a mensagem no período"
+                      />
+                      {data.whatsapp?.sent ? (
+                        <div className="u-top-ads">
+                          {[
+                            ["Enviadas", data.whatsapp.sent, "aceitas pela Meta"],
+                            [
+                              "Entregues",
+                              data.whatsapp.delivered,
+                              `${pct((data.whatsapp.delivered / data.whatsapp.sent) * 100)} das enviadas`,
+                            ],
+                            [
+                              "Lidas",
+                              data.whatsapp.read,
+                              `${pct((data.whatsapp.read / data.whatsapp.sent) * 100)} das enviadas`,
+                            ],
+                            ["Responderam", data.whatsapp.replies, "mensagem ou botão"],
+                            ["Falharam", data.whatsapp.failed, "não chegaram ao número"],
+                          ].map(([label, value, note], i) => (
+                            <div key={label as string}>
+                              <span className="u-rank">{String(i + 1).padStart(2, "0")}</span>
+                              <div>
+                                <strong>{label}</strong>
+                                <small>{note}</small>
+                              </div>
+                              <strong>{integer(value as number)}</strong>
+                            </div>
+                          ))}
+                          <div>
+                            <span className="u-rank">$</span>
+                            <div>
+                              <strong>Recuperadas</strong>
+                              <small>
+                                {integer(data.whatsapp.recovered)} compras depois da mensagem
+                              </small>
+                            </div>
+                            <strong>{money(data.whatsapp.revenue)}</strong>
+                          </div>
+                        </div>
+                      ) : (
+                        <Empty
+                          title="Nenhuma mensagem no período"
+                          text="Os envios da recuperação de Pix aparecem aqui."
+                        />
+                      )}
+                    </section>
                     <section className="u-panel" style={blockStyle("reading")}>
                       <PanelTitle
                         title="Leitura da página"
