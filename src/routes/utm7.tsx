@@ -17,6 +17,7 @@ import {
   ExternalLink,
   Filter,
   FolderHeart,
+  MessageCircle,
   GripVertical,
   Layers3,
   Loader2,
@@ -115,7 +116,7 @@ const shift = (date: string, days: number) => {
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 };
-type Tab = "overview" | "campaigns" | "funnel" | "offers" | "settings";
+type Tab = "overview" | "campaigns" | "funnel" | "whatsapp" | "offers" | "settings";
 type BlockId =
   "chart" | "funnel" | "creatives" | "sales" | "reading" | "journey" | "vsl" | "quality";
 type BlockPref = { id: BlockId; size: "half" | "full"; visible: boolean };
@@ -430,6 +431,7 @@ const nav = [
   { id: "overview", label: "Visão geral", icon: BarChart3 },
   { id: "campaigns", label: "Campanhas", icon: Layers3 },
   { id: "funnel", label: "Funil e VSL", icon: Filter },
+  { id: "whatsapp", label: "Recuperação WhatsApp", icon: MessageCircle },
   { id: "offers", label: "Minhas ofertas", icon: ShoppingBag },
   { id: "settings", label: "Integrações", icon: Settings2 },
 ] as const;
@@ -599,7 +601,7 @@ function Utm7() {
       // Escolhas da última visita
       const view = JSON.parse(localStorage.getItem(VIEW_KEY) || "null");
       if (view && typeof view === "object") {
-        if (["overview", "campaigns", "funnel", "offers", "settings"].includes(view.tab))
+        if (["overview", "campaigns", "funnel", "whatsapp", "offers", "settings"].includes(view.tab))
           setTab(view.tab);
         if (["campaign", "adset", "ad"].includes(view.level)) setLevel(view.level);
         if (typeof view.offerId === "string") setOfferId(view.offerId);
@@ -1031,6 +1033,8 @@ function Utm7() {
                     ? "Controle da operação."
                     : tab === "funnel"
                       ? "Do interesse à compra."
+                      : tab === "whatsapp"
+                      ? "Pix esquecido, venda de volta."
                       : tab === "offers"
                         ? "Uma central, várias ofertas."
                         : "Suas fontes de dados."}
@@ -1042,6 +1046,8 @@ function Utm7() {
                     ? "Compare seus criativos e encontre onde o investimento faz sentido."
                     : tab === "funnel"
                       ? "Encontre onde a jornada avança — e onde ela perde força."
+                      : tab === "whatsapp"
+                      ? "Quem gerou Pix e não pagou recebe a mensagem. Veja quem leu, respondeu e comprou."
                       : tab === "offers"
                         ? "Cadastre produtos, pixels e campanhas para acompanhar cada projeto."
                         : "Conecte a Meta e acompanhe o rastreamento do Sheets."}
@@ -1301,55 +1307,6 @@ function Utm7() {
                         <Empty
                           title="Sem posicionamento ainda"
                           text="Use o novo código de Parâmetros de URL nos anúncios (Configurações)."
-                        />
-                      )}
-                    </section>
-                    <section className="u-panel" style={blockStyle("funnel")}>
-                      <PanelTitle
-                        title="Recuperação WhatsApp"
-                        sub="Pix não pagos que receberam a mensagem no período"
-                      />
-                      {data.whatsapp?.sent ? (
-                        <div className="u-top-ads">
-                          {[
-                            ["Enviadas", data.whatsapp.sent, "aceitas pela Meta"],
-                            [
-                              "Entregues",
-                              data.whatsapp.delivered,
-                              `${pct((data.whatsapp.delivered / data.whatsapp.sent) * 100)} das enviadas`,
-                            ],
-                            [
-                              "Lidas",
-                              data.whatsapp.read,
-                              `${pct((data.whatsapp.read / data.whatsapp.sent) * 100)} das enviadas`,
-                            ],
-                            ["Responderam", data.whatsapp.replies, "mensagem ou botão"],
-                            ["Falharam", data.whatsapp.failed, "não chegaram ao número"],
-                          ].map(([label, value, note], i) => (
-                            <div key={label as string}>
-                              <span className="u-rank">{String(i + 1).padStart(2, "0")}</span>
-                              <div>
-                                <strong>{label}</strong>
-                                <small>{note}</small>
-                              </div>
-                              <strong>{integer(value as number)}</strong>
-                            </div>
-                          ))}
-                          <div>
-                            <span className="u-rank">$</span>
-                            <div>
-                              <strong>Recuperadas</strong>
-                              <small>
-                                {integer(data.whatsapp.recovered)} compras depois da mensagem
-                              </small>
-                            </div>
-                            <strong>{money(data.whatsapp.revenue)}</strong>
-                          </div>
-                        </div>
-                      ) : (
-                        <Empty
-                          title="Nenhuma mensagem no período"
-                          text="Os envios da recuperação de Pix aparecem aqui."
                         />
                       )}
                     </section>
@@ -1795,6 +1752,73 @@ function Utm7() {
                     {query.isFetching ? "Atualizando…" : ""}
                   </div>
                 </section>
+              )}
+              {tab === "whatsapp" && (
+                <>
+                  {(() => {
+                    const w = data.whatsapp ?? {
+                      sent: 0,
+                      delivered: 0,
+                      read: 0,
+                      failed: 0,
+                      replies: 0,
+                      recovered: 0,
+                      revenue: 0,
+                    };
+                    const of = (n: number) => (w.sent ? `${pct((n / w.sent) * 100)} das enviadas` : "—");
+                    return (
+                      <>
+                        <div className="u-kpis">
+                          <Kpi
+                            label="Recuperado"
+                            value={money(w.revenue)}
+                            note={`${integer(w.recovered)} compras depois da mensagem`}
+                            icon={<Wallet size={16} />}
+                            accent="green"
+                          />
+                          <Kpi
+                            label="Enviadas"
+                            value={integer(w.sent)}
+                            note="Aceitas pela Meta"
+                            icon={<MessageCircle size={16} />}
+                          />
+                          <Kpi
+                            label="Entregues"
+                            value={integer(w.delivered)}
+                            note={of(w.delivered)}
+                            icon={<ShieldCheck size={16} />}
+                          />
+                          <Kpi
+                            label="Lidas"
+                            value={integer(w.read)}
+                            note={of(w.read)}
+                            icon={<Eye size={16} />}
+                          />
+                          <Kpi
+                            label="Responderam"
+                            value={integer(w.replies)}
+                            note="Mensagem ou botão"
+                            icon={<MousePointer2 size={16} />}
+                          />
+                          <Kpi
+                            label="Conversão"
+                            value={w.sent ? pct((w.recovered / w.sent) * 100) : "—"}
+                            note={`${integer(w.failed)} não chegaram ao número`}
+                            icon={<Target size={16} />}
+                          />
+                        </div>
+                        {!w.sent && (
+                          <section className="u-panel">
+                            <Empty
+                              title="Nenhuma mensagem no período"
+                              text="Os envios da recuperação de Pix aparecem aqui assim que saírem."
+                            />
+                          </section>
+                        )}
+                      </>
+                    );
+                  })()}
+                </>
               )}
               {tab === "funnel" && (
                 <>
