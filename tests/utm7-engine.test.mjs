@@ -438,3 +438,21 @@ test("WhatsApp recovery is empty without the whatsapp tab", async () => {
   const { whatsappRecovery } = await import("../src/lib/utm7-engine.mjs");
   assert.equal(whatsappRecovery({ valueRanges: [range("vendas", [sale()])] }, request).sent, 0);
 });
+
+test("pending Pix counts once per customer and not when the customer already paid another one", () => {
+  const d = run(
+    [row("page_view")],
+    [
+      // Ingrid gera 2 Pix seguidos e não paga: conta 1.
+      sale({ event: "pix_gerado", payment_status: "unpaid", payment_id: "i1", phone: "(21) 99999-8888", email: "i@x.com", timestamp: "2026-11-26 21:05:00", value_gross: "42,68" }),
+      sale({ event: "pix_gerado", payment_status: "unpaid", payment_id: "i2", phone: "21999998888", email: "I@x.com", timestamp: "2026-11-26 21:06:00", value_gross: "42,68" }),
+      // Ana gera 2 Pix e paga o segundo: o primeiro não conta como pendente.
+      sale({ event: "pix_gerado", payment_status: "unpaid", payment_id: "a1", phone: "11977776666", timestamp: "2026-11-26 10:00:00" }),
+      sale({ event: "pix_gerado", payment_status: "unpaid", payment_id: "a2", phone: "11977776666", timestamp: "2026-11-26 10:01:00" }),
+      sale({ payment_id: "a2", phone: "11977776666" }),
+    ],
+  );
+  assert.equal(d.totals.pendingSales, 1);
+  assert.equal(d.totals.pendingValue, 42.68);
+  assert.equal(d.totals.purchases, 1);
+});

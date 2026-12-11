@@ -430,8 +430,21 @@ export function buildDashboard(sheet, catalog, request) {
     if (!isSelected(offer) || !inPeriod(date) || !matches(a)) continue;
     add("paymentAttempts", 1, date, a);
   }
-  for (const [payment, r] of pending) {
-    if (paid.has(payment) || failed.has(payment) || reversed.has(payment)) continue;
+  // Pix pendente conta uma vez por cliente (telefone ou e-mail): quem gera 2 Pix ou já pagou outro não infla a conta.
+  const customerKeys = (r) => {
+    const phone = String(r.phone || "").replace(/\D+/g, "").slice(-9);
+    const email = String(r.email || "").trim().toLowerCase();
+    return [phone && `f${phone}`, email && `e${email}`].filter(Boolean);
+  };
+  const paidCustomers = new Set([...paid.values()].flatMap(customerKeys));
+  const seenCustomers = new Set();
+  const openPending = [...pending]
+    .filter(([payment]) => !paid.has(payment) && !failed.has(payment) && !reversed.has(payment))
+    .sort((x, y) => String(y[1].timestamp).localeCompare(String(x[1].timestamp)));
+  for (const [, r] of openPending) {
+    const keys = customerKeys(r);
+    if (keys.some((k) => paidCustomers.has(k) || seenCustomers.has(k))) continue;
+    for (const k of keys) seenCustomers.add(k);
     const { a, offer, date } = salesContext(r);
     if (!isSelected(offer) || !inPeriod(date) || !matches(a)) continue;
     add("pendingSales", 1, date, a);
