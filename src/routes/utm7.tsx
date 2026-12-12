@@ -3258,7 +3258,57 @@ const leadStyle = (lead: string) =>
 const clarityLink = (lead: string) =>
   `https://clarity.microsoft.com/projects/view/${CLARITY_PROJECT}/impressions?date=Last%2030%20days&CustomUserId=is%3B${encodeURIComponent(lead)}`;
 
+// Larguras das colunas do Ao vivo (px): ajustáveis arrastando a borda do cabeçalho, salvas no navegador.
+const LIVE_COLS_KEY = "utm7:live-cols:v1";
+const LIVE_COLS = [118, 112, 84, 56, 62, 200, 230, 190, 78, 36];
+const LIVE_COL_MIN = 36;
+
 function LiveFeed({ events }: { events: LiveEvent[] }) {
+  const [widths, setWidths] = useState<number[]>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(LIVE_COLS_KEY) || "null");
+      if (Array.isArray(saved) && saved.length === LIVE_COLS.length && saved.every((n) => Number(n) >= LIVE_COL_MIN))
+        return saved.map(Number);
+    } catch {}
+    return LIVE_COLS;
+  });
+  const startResize = (i: number, ev: React.PointerEvent) => {
+    ev.preventDefault();
+    const x0 = ev.clientX,
+      w0 = widths[i];
+    let last = widths;
+    const move = (e: PointerEvent) => {
+      last = widths.map((w, j) => (j === i ? Math.max(LIVE_COL_MIN, Math.round(w0 + e.clientX - x0)) : w));
+      setWidths(last);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      document.body.style.cursor = "";
+      try {
+        localStorage.setItem(LIVE_COLS_KEY, JSON.stringify(last));
+      } catch {}
+    };
+    document.body.style.cursor = "col-resize";
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  const resetWidths = () => {
+    setWidths(LIVE_COLS);
+    try {
+      localStorage.removeItem(LIVE_COLS_KEY);
+    } catch {}
+  };
+  const grip = (i: number) => (
+    <span
+      className="u-live-grip"
+      role="separator"
+      aria-orientation="vertical"
+      title="Arraste para ajustar a largura · duplo clique volta ao padrão"
+      onPointerDown={(e) => startResize(i, e)}
+      onDoubleClick={resetWidths}
+    />
+  );
   const [types, setTypes] = useState<string[]>(Object.keys(LIVE_EVENTS));
   const [lead, setLead] = useState("");
   const shown = events.filter((e) => types.includes(e.event) && (!lead || e.lead === lead));
@@ -3297,30 +3347,23 @@ function LiveFeed({ events }: { events: LiveEvent[] }) {
       </div>
       {shown.length ? (
         <div className="u-table-wrap">
-          <table className="u-live-table">
+          <table className="u-live-table" style={{ width: widths.reduce((a, b) => a + b, 0) }}>
             <colgroup>
-              <col className="c-when" />
-              <col className="c-event" />
-              <col className="c-lead" />
-              <col className="c-stay" />
-              <col className="c-scroll" />
-              <col />
-              <col />
-              <col />
-              <col className="c-place" />
-              <col className="c-rec" />
+              {widths.map((w, i) => (
+                <col key={i} style={{ width: w }} />
+              ))}
             </colgroup>
             <thead>
               <tr>
-                <th>Quando</th>
-                <th>Evento</th>
-                <th>Lead</th>
-                <th title="Tempo com a página visível na tela (não conta app em segundo plano)">Tempo</th>
-                <th title="Até onde rolou a página">Rolou</th>
-                <th>Campanha</th>
-                <th>Conjunto</th>
-                <th>Criativo</th>
-                <th>Posic.</th>
+                <th>Quando{grip(0)}</th>
+                <th>Evento{grip(1)}</th>
+                <th>Lead{grip(2)}</th>
+                <th title="Tempo com a página visível na tela (não conta app em segundo plano)">Tempo{grip(3)}</th>
+                <th title="Até onde rolou a página">Rolou{grip(4)}</th>
+                <th>Campanha{grip(5)}</th>
+                <th>Conjunto{grip(6)}</th>
+                <th>Criativo{grip(7)}</th>
+                <th>Posic.{grip(8)}</th>
                 <th aria-label="Gravação" />
               </tr>
             </thead>

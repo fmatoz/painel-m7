@@ -2838,11 +2838,9 @@ body:has(.utm7-app[data-u-theme="dark"]) [data-sonner-toast][data-type="error"] 
 .u-live-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid var(--u-line);background:transparent;color:var(--u-muted);font-size:13px;cursor:pointer;opacity:.6}
 .u-live-chip.on{opacity:1;color:var(--u-ink);background:var(--u-surface)}
 .u-live-chip strong{font-variant-numeric:tabular-nums}
-.u-live-panel .u-table-wrap{overflow-y:auto;overflow-x:hidden;max-height:70vh}
+.u-live-panel .u-table-wrap{overflow:auto;max-height:70vh}
 .u-live-table{width:100%;border-collapse:collapse;font-size:13px}
 .u-live-table{table-layout:fixed}
-.u-live-table col.c-when{width:118px}.u-live-table col.c-event{width:112px}.u-live-table col.c-lead{width:84px}
-.u-live-table col.c-stay{width:56px}.u-live-table col.c-scroll{width:62px}.u-live-table col.c-place{width:78px}.u-live-table col.c-rec{width:36px}
 .u-live-num{font-variant-numeric:tabular-nums}
 .u-live-offer{color:var(--u-positive);font-weight:700}
 .u-live-rec{display:inline-flex;align-items:center}
@@ -2860,3 +2858,8 @@ body:has(.utm7-app[data-u-theme="dark"]) [data-sonner-toast][data-type="error"] 
 
 .u-live-rec{color:var(--u-accent);font-weight:600;font-size:12px;text-decoration:none;white-space:nowrap}
 .u-live-rec:hover{text-decoration:underline}
+
+.u-live-table th{position:sticky}
+.u-live-grip{position:absolute;top:0;right:0;width:8px;height:100%;cursor:col-resize;touch-action:none}
+.u-live-grip::after{content:"";position:absolute;top:25%;bottom:25%;right:3px;width:2px;border-radius:2px;background:var(--u-line)}
+.u-live-grip:hover::after{background:var(--u-accent)}
