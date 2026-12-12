@@ -126,6 +126,8 @@ export type DashboardData = {
     placement: string;
     lead: string;
     value?: number;
+    /** Só em page_view: tempo com a página visível (s), rolagem máxima (%) e se chegou na oferta. */
+    stay?: { seconds: number; scroll: number; offer: boolean };
   }[];
   account?: {
     prepaid: boolean;

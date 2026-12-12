@@ -43,6 +43,7 @@ import {
   TrendingUp,
   X,
   Radio,
+  Video,
 } from "lucide-react";
 import {
   Area,
@@ -3263,9 +3264,17 @@ function LiveFeed({ events }: { events: LiveEvent[] }) {
   const shown = events.filter((e) => types.includes(e.event) && (!lead || e.lead === lead));
   const counts = (k: string) => events.filter((e) => e.event === k && (!lead || e.lead === lead)).length;
   const when = (t: string) => {
-    const m = t.match(/(d{4})-(d{2})-(d{2})[ T](d{2}):(d{2})(?::(d{2}))?/);
-    return m ? `${m[3]}/${m[2]} ${m[4]}:${m[5]}${m[6] ? ":" + m[6] : ""}` : t;
+    const m = t.match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
+    return m ? `${m[3]}/${m[2]} ${m[4]}:${m[5]}:${m[6] ?? "00"}` : t;
   };
+  const duration = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  const shortPlacement = (p: string) =>
+    p
+      .replace(/Instagram/gi, "IG")
+      .replace(/Facebook/gi, "FB")
+      .replace(/Mobile_?/gi, "")
+      .replace(/_/g, " ")
+      .trim();
   return (
     <section className="u-panel u-live-panel">
       <div className="u-live-toolbar">
@@ -3289,16 +3298,30 @@ function LiveFeed({ events }: { events: LiveEvent[] }) {
       {shown.length ? (
         <div className="u-table-wrap">
           <table className="u-live-table">
+            <colgroup>
+              <col className="c-when" />
+              <col className="c-event" />
+              <col className="c-lead" />
+              <col className="c-stay" />
+              <col className="c-scroll" />
+              <col />
+              <col />
+              <col />
+              <col className="c-place" />
+              <col className="c-rec" />
+            </colgroup>
             <thead>
               <tr>
                 <th>Quando</th>
                 <th>Evento</th>
                 <th>Lead</th>
+                <th title="Tempo com a página visível na tela (não conta app em segundo plano)">Tempo</th>
+                <th title="Até onde rolou a página">Rolou</th>
                 <th>Campanha</th>
                 <th>Conjunto</th>
                 <th>Criativo</th>
-                <th>Posicionamento</th>
-                <th>Gravação</th>
+                <th>Posic.</th>
+                <th aria-label="Gravação" />
               </tr>
             </thead>
             <tbody>
@@ -3325,10 +3348,24 @@ function LiveFeed({ events }: { events: LiveEvent[] }) {
                       "—"
                     )}
                   </td>
+                  <td className="u-live-num" title={e.stay ? "Tempo com a página na tela" : e.event === "page_view" ? "Ainda na página ou saída não registrada" : undefined}>
+                    {e.stay ? duration(e.stay.seconds) : e.event === "page_view" ? "—" : ""}
+                  </td>
+                  <td className="u-live-num">
+                    {e.stay ? (
+                      e.stay.offer ? (
+                        <span className="u-live-offer" title={`Chegou na oferta · rolou ${e.stay.scroll}%`}>oferta</span>
+                      ) : (
+                        `${e.stay.scroll}%`
+                      )
+                    ) : e.event === "page_view" ? "—" : ""}
+                  </td>
                   <td title={e.campaign}>{e.campaign || "—"}</td>
                   <td title={e.adset}>{e.adset || "—"}</td>
                   <td title={e.ad}>{e.ad || "—"}</td>
-                  <td>{e.placement ? e.placement.replace(/_/g, " ") : "—"}</td>
+                  <td title={e.placement ? e.placement.replace(/_/g, " ") : undefined}>
+                    {e.placement ? shortPlacement(e.placement) : "—"}
+                  </td>
                   <td>
                     {e.lead ? (
                       <a
@@ -3338,7 +3375,7 @@ function LiveFeed({ events }: { events: LiveEvent[] }) {
                         rel="noreferrer"
                         title="Abrir a gravação desta pessoa no Clarity"
                       >
-                        Ver gravação
+                        <Video size={15} aria-label="Ver gravação" />
                       </a>
                     ) : (
                       "—"

@@ -438,3 +438,18 @@ test("WhatsApp recovery is empty without the whatsapp tab", async () => {
   const { whatsappRecovery } = await import("../src/lib/utm7-engine.mjs");
   assert.equal(whatsappRecovery({ valueRanges: [range("vendas", [sale()])] }, request).sent, 0);
 });
+
+test("live page views carry visible time and scroll from the LP exit event", () => {
+  const pv = row("page_view", "pageA");
+  const exit = (v) => row("saida", "pageA", { offer_value: String(v) });
+  const out = run([pv, exit(120045), exit(420075), row("page_view", "pageB")]);
+  const views = out.live.filter((e) => e.event === "page_view");
+  const a = views.find((e) => e.stay);
+  assert.deepEqual(a.stay, { seconds: 42, scroll: 75, offer: false });
+  assert.equal(views.filter((e) => !e.stay).length, 1);
+  assert.equal(out.totals.pageViews, 2);
+  assert.ok(!out.live.some((e) => e.event === "saida"));
+  assert.ok(!views.some((e) => "page" in e));
+  const offerHit = run([pv, row("saida", "pageA", { offer_value: "91100" })]);
+  assert.deepEqual(offerHit.live[0].stay, { seconds: 9, scroll: 100, offer: true });
+});
