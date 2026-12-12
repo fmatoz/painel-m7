@@ -60,7 +60,7 @@ const authenticate = add("authenticate", "n8n-nodes-base.httpRequest", 4.5, auth
   jsonBody:e(`{{ {action:"session",token:${ref(normal)}.token} }}`),
   options:{response:{response:{neverError:true,fullResponse:true,responseFormat:"json"}},timeout:12000}
 });
-const authGuard = readFileSync(path.join(root, "../src/lib/utm7-own-auth.mjs"), "utf8").replace(
+const authGuard = readFileSync(path.join(root, "../src/lib/utm7-own-auth.mjs"), "utf8").replace(/\r\n/g, "\n").replace(
   /^export /gm,
   "",
 );
@@ -128,7 +128,7 @@ const sheets = add(
     },
   },
 );
-const engine = readFileSync(path.join(root, "../src/lib/utm7-engine.mjs"), "utf8").replace(
+const engine = readFileSync(path.join(root, "../src/lib/utm7-engine.mjs"), "utf8").replace(/\r\n/g, "\n").replace(
   /^export /gm,
   "",
 );
@@ -288,7 +288,7 @@ const liveBudget = add(
     },
   },
 );
-const guard = readFileSync(path.join(root, "../src/lib/utm7-budget.mjs"), "utf8").replace(
+const guard = readFileSync(path.join(root, "../src/lib/utm7-budget.mjs"), "utf8").replace(/\r\n/g, "\n").replace(
   /^export /gm,
   "",
 );
@@ -374,7 +374,7 @@ const liveStatus = add(
   },
   { onError: "continueRegularOutput" },
 );
-const statusGuard = readFileSync(path.join(root, "../src/lib/utm7-status.mjs"), "utf8").replace(
+const statusGuard = readFileSync(path.join(root, "../src/lib/utm7-status.mjs"), "utf8").replace(/\r\n/g, "\n").replace(
   /^export /gm,
   "",
 );
