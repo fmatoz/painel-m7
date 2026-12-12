@@ -2842,6 +2842,7 @@ body:has(.utm7-app[data-u-theme="dark"]) [data-sonner-toast][data-type="error"] 
 .u-live-table{width:100%;border-collapse:collapse;font-size:13px}
 .u-live-table{table-layout:fixed}
 .u-live-num{font-variant-numeric:tabular-nums}
+.u-live-times{margin-left:6px;font-size:11px;font-weight:600;color:var(--u-muted);font-variant-numeric:tabular-nums}
 .u-live-offer{color:var(--u-positive);font-weight:700}
 .u-live-rec{display:inline-flex;align-items:center}
 .u-live-table th{position:sticky;top:0;background:var(--u-card);text-align:left;color:var(--u-muted);font-weight:600;padding:8px 7px;border-bottom:1px solid var(--u-line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

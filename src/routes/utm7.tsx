@@ -58,6 +58,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { toast } from "sonner";
 import { useUtm7Auth, Utm7Login } from "@/hooks/use-utm7-auth";
 import { utm7Api } from "@/lib/utm7-api";
+import { livePerPerson } from "@/lib/utm7-live.mjs";
 import { bulkBudgetTargets, runBulkOperations, type BulkResult } from "@/lib/utm7-bulk.mjs";
 import {
   funnelGeometry,
@@ -3311,8 +3312,12 @@ function LiveFeed({ events }: { events: LiveEvent[] }) {
   );
   const [types, setTypes] = useState<string[]>(Object.keys(LIVE_EVENTS));
   const [lead, setLead] = useState("");
-  const shown = events.filter((e) => types.includes(e.event) && (!lead || e.lead === lead));
-  const counts = (k: string) => events.filter((e) => e.event === k && (!lead || e.lead === lead)).length;
+  // Uma linha por pessoa; ao filtrar um lead, mostra a jornada inteira, com as repetições.
+  const people = livePerPerson(events);
+  const shown = (lead ? events.filter((e) => e.lead === lead).map((e) => ({ ...e, times: 1 })) : people).filter((e) =>
+    types.includes(e.event),
+  );
+  const counts = (k: string) => people.filter((e) => e.event === k && (!lead || e.lead === lead)).length;
   const when = (t: string) => {
     const m = t.match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
     return m ? `${m[3]}/${m[2]} ${m[4]}:${m[5]}:${m[6] ?? "00"}` : t;
@@ -3376,6 +3381,11 @@ function LiveFeed({ events }: { events: LiveEvent[] }) {
                       {LIVE_EVENTS[e.event]?.label ?? e.event}
                       {e.value ? ` · ${money(e.value)}` : ""}
                     </span>
+                    {e.times > 1 && (
+                      <span className="u-live-times" title={`Esta pessoa entrou ${e.times} vezes; conta como 1. Clique no lead para ver todas.`}>
+                        {e.times}×
+                      </span>
+                    )}
                   </td>
                   <td>
                     {e.lead ? (
