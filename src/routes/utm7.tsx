@@ -56,6 +56,7 @@ import {
 } from "recharts";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { syncFailure, type SyncFailure } from "@/lib/utm7-sync.mjs";
 import { useUtm7Auth, Utm7Login } from "@/hooks/use-utm7-auth";
 import { utm7Api } from "@/lib/utm7-api";
 import { livePerPerson } from "@/lib/utm7-live.mjs";
@@ -483,7 +484,8 @@ function Utm7() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [activeOnly, setActiveOnly] = useState(false);
   const [colDialog, setColDialog] = useState(false),
-    [syncing, setSyncing] = useState(false);
+    [syncing, setSyncing] = useState(false),
+    [syncError, setSyncError] = useState<(SyncFailure & { key: string }) | null>(null);
   const [offerEdit, setOfferEdit] = useState<Partial<UtmOffer> | null>(null),
     [connEdit, setConnEdit] = useState<Partial<UtmConnection> | null>(null);
   const [budget, setBudget] = useState<MetricRow | null>(null),
@@ -766,28 +768,34 @@ function Utm7() {
       setConnectionId(data.connections[0].id);
   }, [connectionId, data?.connections]);
   const refresh = () => qc.invalidateQueries({ queryKey: ["utm7"] });
-  const sync = async () => {
+  const syncKey = `${connectionId}:${since}:${until}`;
+  const syncAttempts = useRef(new Map<string, number>());
+  const sync = async (auto = false) => {
     if (!session || !connectionId) return;
     setSyncing(true);
     try {
       await utm7Api({ action: "sync_meta", ...params });
+      setSyncError(null);
       await refresh();
-      toast.success("Meta sincronizada.");
+      if (!auto) toast.success("Meta sincronizada.");
     } catch (e) {
-      toast.error((e as Error).message);
+      const failure = syncFailure((e as Error).message);
+      // The notice in the page already tells automatic failures; a toast would repeat each time.
+      syncAttempts.current.set(syncKey, Date.now() - 600000 + failure.retryMs);
+      setSyncError({ ...failure, key: syncKey });
+      if (!auto) toast.error(failure.temporary ? "A Meta ainda não respondeu." : failure.text);
     } finally {
       setSyncing(false);
     }
   };
-  const syncAttempts = useRef(new Map<string, number>());
   useEffect(() => {
     if (!data || !connectionId || syncing || !validDates || !query.isSuccess) return;
-    const key = `${connectionId}:${since}:${until}`;
+    const key = syncKey;
     const now = Date.now();
     const lastSync = data.quality.metaSyncedAt ? new Date(data.quality.metaSyncedAt).getTime() : 0;
     if (now - lastSync < 600000 || now - (syncAttempts.current.get(key) || 0) < 600000) return;
     syncAttempts.current.set(key, now);
-    void sync();
+    void sync(true);
   }, [data?.updatedAt, connectionId, since, until, syncing, validDates, query.isSuccess]);
   const setRange = (key: string) => {
     setPreset(key);
@@ -1112,7 +1120,7 @@ function Utm7() {
               <button
                 className="u-button u-primary"
                 disabled={!connectionId || syncing || !validDates}
-                onClick={sync}
+                onClick={() => void sync()}
               >
                 {syncing ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
                 Sincronizar Meta
@@ -1246,15 +1254,17 @@ function Utm7() {
                 </span>
                 <small>Horário de Brasília · atualização do funil a cada minuto</small>
               </div>
-              {!hasMeta && (
-                <div className="u-notice">
+              {(!hasMeta || syncError?.key === syncKey) && (
+                <div className="u-notice" role="status">
                   <TrendingUp size={18} />
                   <span>
-                    O funil já está disponível. Sincronize a Meta para carregar investimento,
-                    cliques e métricas de anúncio deste período.
+                    {syncError?.key === syncKey
+                      ? syncError.text +
+                        (hasMeta ? " Os gastos na tela são da última sincronização." : "")
+                      : "O funil já está disponível. Sincronize a Meta para carregar investimento, cliques e métricas de anúncio deste período."}
                   </span>
-                  <button onClick={sync} disabled={!connectionId || syncing}>
-                    Sincronizar
+                  <button onClick={() => void sync()} disabled={!connectionId || syncing}>
+                    {syncing ? "Tentando…" : syncError?.key === syncKey ? "Tentar agora" : "Sincronizar"}
                   </button>
                 </div>
               )}
