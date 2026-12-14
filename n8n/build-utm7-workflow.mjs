@@ -265,7 +265,7 @@ const pack = code(
   "pack",
   "Preparar cache Meta",
   metaError +
-    `\nconst collect=name=>{try{return $(name).all().map(x=>x.json);}catch{return [];}};const batches={adsets:collect('Consultar conjuntos e anúncios'),daily:collect('Consultar métricas por dia'),campaign:collect('Consultar período campaign'),adset:collect('Consultar período adset'),ad:collect('Consultar período ad')};
+    `\nconst collect=name=>[0,1].flatMap(o=>{try{return $(name).all(o).map(x=>x.json);}catch{return [];}});const batches={adsets:collect('Consultar conjuntos e anúncios'),daily:collect('Consultar métricas por dia'),campaign:collect('Consultar período campaign'),adset:collect('Consultar período adset'),ad:collect('Consultar período ad')};
 const account=collect('Consultar conta Meta')[0]||{};const pages=Object.values(batches).flat();
 const failure=[$input.first().json,account,...pages].find(x=>x?.error);let error=failure?metaErrorText(failure.error):'';
 if(!error&&(!account.id||Object.values(batches).some(p=>!p.length)))error=metaErrorText('sem resposta');

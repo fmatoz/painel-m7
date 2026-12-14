@@ -30,7 +30,11 @@ function run(results, input) {
       return { first: () => ({ json: { user_id: "u", payload: { connection_id: "c", since: "a", until: "b" } } }) };
     const rows = results[name];
     if (!rows) throw Error("Node not executed");
-    return { all: () => rows.map((json) => ({ json })), first: () => ({ json: rows[0] }) };
+    // Like n8n: without an index, all() reads the output wired to this node, the empty error one.
+    return {
+      all: (output = 1) => rows.filter((r) => (output === 1) === (typeof r.error === "string")).map((json) => ({ json })),
+      first: () => ({ json: rows[0] }),
+    };
   };
   return new Function("$", "$input", js)($, { first: () => ({ json: input }) })[0].json.payload;
 }
