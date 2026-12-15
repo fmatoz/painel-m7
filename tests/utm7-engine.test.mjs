@@ -394,15 +394,22 @@ test("page reading milestones count once per browser and day, also from the even
 
 test("WhatsApp recovery counts sends, statuses, replies and purchases after the send", async () => {
   const wa = [
-    { timestamp: "2026-11-26T13:00:00Z", event: "sent", wamid: "w1", fone8: "11112222", nome: "Ana" },
-    { timestamp: "2026-11-26T13:00:00Z", event: "sent", wamid: "w2", fone8: "33334444", nome: "Bia" },
-    { timestamp: "2026-11-26T13:00:00Z", event: "sent", wamid: "w3", fone8: "55556666" },
+    { timestamp: "2026-11-26T13:00:00Z", event: "sent", wamid: "w1", template: "cm_recuperacao_pix", fone8: "11112222", nome: "Ana" },
+    { timestamp: "2026-11-26T13:00:00Z", event: "sent", wamid: "w2", template: "cm_recuperacao_pix", fone8: "33334444", nome: "Bia" },
+    { timestamp: "2026-11-26T13:00:00Z", event: "sent", wamid: "w3", template: "cm_recuperacao_pix", fone8: "55556666" },
     { timestamp: "2026-11-26T13:01:00Z", event: "delivered", wamid: "w1", fone8: "11112222" },
     { timestamp: "2026-11-26T13:02:00Z", event: "read", wamid: "w1", fone8: "11112222" },
     { timestamp: "2026-11-26T13:02:00Z", event: "read", wamid: "w2", fone8: "33334444" },
     { timestamp: "2026-11-26T13:01:00Z", event: "failed", wamid: "w3", fone8: "55556666" },
     { timestamp: "2026-11-26T13:05:00Z", event: "reply", wamid: "x", fone8: "11112222", texto: "quero sim" },
     { timestamp: "2026-11-26T13:05:00Z", event: "delivered", wamid: "other", fone8: "99998888" },
+    // pós-compra e upsell gravam na mesma aba: não entram na recuperação
+    { timestamp: "2026-11-26T13:00:00Z", event: "sent", wamid: "a1", fone8: "77778888", template: "cm_acesso_material_v2", nome: "Cris" },
+    { timestamp: "2026-11-26T13:00:01Z", event: "sent", wamid: "a1", fone8: "77778888" },
+    { timestamp: "2026-11-26T13:01:00Z", event: "read", wamid: "a1", fone8: "77778888" },
+    { timestamp: "2026-11-26T13:03:00Z", event: "button", wamid: "y", fone8: "77778888" },
+    // resposta antes da recuperação não conta
+    { timestamp: "2026-11-26T12:00:00Z", event: "reply", wamid: "z", fone8: "33334444", texto: "oi" },
   ];
   const sales = [
     // pagou depois do envio: recuperada

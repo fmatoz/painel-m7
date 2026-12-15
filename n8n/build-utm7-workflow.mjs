@@ -128,7 +128,7 @@ const sheets = add(
     },
   },
 );
-const engine = readFileSync(path.join(root, "../src/lib/utm7-engine.mjs"), "utf8").replace(
+const engine = readFileSync(path.join(root, "../src/lib/utm7-engine.mjs"), "utf8").replace(/\r\n/g, "\n").replace(
   /^export /gm,
   "",
 );

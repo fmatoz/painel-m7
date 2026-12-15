@@ -564,9 +564,13 @@ export function whatsappRecovery(sheet, request) {
   const sales = sheetRows(ranges.find((r) => /^'?vendas'?\!/.test(r.range)));
   const last8 = (s) => String(s ?? "").replace(/\D+/g, "").slice(-8);
   const inPeriod = (d) => d && d >= request.since && d <= request.until;
+  // Só a recuperação de Pix: pós-compra e upsell usam a mesma aba, com outro template.
+  const recovery = new Set(
+    wa.filter((r) => r.event === "sent" && r.wamid && r.template === "cm_recuperacao_pix").map((r) => r.wamid),
+  );
   const sent = new Map();
   for (const r of wa)
-    if (r.event === "sent" && r.wamid && inPeriod(dateKey(r.timestamp)) && !sent.has(r.wamid))
+    if (r.event === "sent" && recovery.has(r.wamid) && r.template && inPeriod(dateKey(r.timestamp)) && !sent.has(r.wamid))
       sent.set(r.wamid, {
         phone: last8(r.fone8),
         at: Date.parse(r.timestamp) || 0,
@@ -582,7 +586,12 @@ export function whatsappRecovery(sheet, request) {
       firstSend.set(s.phone, s.at);
   const replies = new Set(
     wa
-      .filter((r) => (r.event === "reply" || r.event === "button") && firstSend.has(last8(r.fone8)))
+      .filter(
+        (r) =>
+          (r.event === "reply" || r.event === "button") &&
+          firstSend.has(last8(r.fone8)) &&
+          (Date.parse(r.timestamp) || 0) >= firstSend.get(last8(r.fone8)),
+      )
       .map((r) => last8(r.fone8)),
   );
   let recovered = 0,
