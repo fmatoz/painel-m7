@@ -42,6 +42,8 @@ import {
   Target,
   TrendingUp,
   X,
+  Radio,
+  Video,
 } from "lucide-react";
 import {
   Area,
@@ -56,6 +58,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { toast } from "sonner";
 import { useUtm7Auth, Utm7Login } from "@/hooks/use-utm7-auth";
 import { utm7Api } from "@/lib/utm7-api";
+import { livePerPerson } from "@/lib/utm7-live.mjs";
 import { bulkBudgetTargets, runBulkOperations, type BulkResult } from "@/lib/utm7-bulk.mjs";
 import {
   funnelGeometry,
@@ -116,7 +119,7 @@ const shift = (date: string, days: number) => {
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 };
-type Tab = "overview" | "campaigns" | "funnel" | "whatsapp" | "offers" | "settings";
+type Tab = "overview" | "live" | "campaigns" | "funnel" | "whatsapp" | "offers" | "settings";
 type BlockId =
   "chart" | "funnel" | "creatives" | "sales" | "reading" | "journey" | "vsl" | "quality";
 type BlockPref = { id: BlockId; size: "half" | "full"; visible: boolean };
@@ -429,6 +432,7 @@ const defaultCols = [
 ];
 const nav = [
   { id: "overview", label: "Visão geral", icon: BarChart3 },
+  { id: "live", label: "Ao vivo", icon: Radio },
   { id: "campaigns", label: "Campanhas", icon: Layers3 },
   { id: "funnel", label: "Funil e VSL", icon: Filter },
   { id: "whatsapp", label: "Recuperação WhatsApp", icon: MessageCircle },
@@ -601,7 +605,7 @@ function Utm7() {
       // Escolhas da última visita
       const view = JSON.parse(localStorage.getItem(VIEW_KEY) || "null");
       if (view && typeof view === "object") {
-        if (["overview", "campaigns", "funnel", "whatsapp", "offers", "settings"].includes(view.tab))
+        if (["overview", "live", "campaigns", "funnel", "whatsapp", "offers", "settings"].includes(view.tab))
           setTab(view.tab);
         if (["campaign", "adset", "ad"].includes(view.level)) setLevel(view.level);
         if (typeof view.offerId === "string") setOfferId(view.offerId);
@@ -728,7 +732,7 @@ function Utm7() {
       normalizeDashboard(
         await utm7Api<DashboardData>({ action: "dashboard", ...params }),
       ) as DashboardData,
-    refetchInterval: 60000,
+    refetchInterval: tab === "live" ? 20000 : 60000,
     retry: 1,
   });
   const data = query.data,
@@ -1060,7 +1064,9 @@ function Utm7() {
             <div>
               <div className="u-eyebrow">ATRIBUIÇÃO + PERFORMANCE</div>
               <h1>
-                {tab === "overview"
+                {tab === "live"
+                  ? "Quem está chegando agora."
+                  : tab === "overview"
                   ? "Cada clique conta."
                   : tab === "campaigns"
                     ? "Controle da operação."
@@ -1073,7 +1079,9 @@ function Utm7() {
                         : "Suas fontes de dados."}
               </h1>
               <p>
-                {tab === "overview"
+                {tab === "live"
+                  ? "Cada visita, checkout, Pix e venda, com a origem no anúncio. Atualiza a cada 20 segundos."
+                  : tab === "overview"
                   ? "Veja o que gera atenção, intenção e vendas de verdade."
                   : tab === "campaigns"
                     ? "Compare seus criativos e encontre onde o investimento faz sentido."
@@ -1471,6 +1479,7 @@ function Utm7() {
                   </div>
                 </>
               )}
+              {tab === "live" && data && <LiveFeed events={data.live ?? []} />}
               {tab === "campaigns" && (
                 <section className="u-panel u-campaign-panel">
                   <div className="u-table-toolbar">
@@ -3227,5 +3236,215 @@ function BudgetForm({
         {saving ? "Confirmando na Meta…" : "Confirmar alteração na Meta"}
       </button>
     </form>
+  );
+}
+
+const LIVE_EVENTS = {
+  page_view: { label: "Page view", cls: "pv" },
+  initiate_checkout: { label: "Checkout (IC)", cls: "ic" },
+  pix_gerado: { label: "Pix gerado", cls: "pix" },
+  purchase: { label: "Venda", cls: "sale" },
+} as const;
+type LiveEvent = NonNullable<DashboardData["live"]>[number];
+// Projeto do Clarity da página de vendas: cada sessão é identificada com o código de lead.
+const CLARITY_PROJECT = "zo3xpji1sk";
+// Cor fixa por lead: o mesmo código sempre gera o mesmo tom (ângulo áureo espalha bem os tons).
+const leadHue = (lead: string) => {
+  let h = 0;
+  for (const c of lead) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return Math.round((h * 137.508) % 360);
+};
+const leadStyle = (lead: string) =>
+  ({ "--lead-hue": leadHue(lead) }) as React.CSSProperties;
+const clarityLink = (lead: string) =>
+  `https://clarity.microsoft.com/projects/view/${CLARITY_PROJECT}/impressions?date=Last%2030%20days&CustomUserId=is%3B${encodeURIComponent(lead)}`;
+
+// Larguras das colunas do Ao vivo (px): ajustáveis arrastando a borda do cabeçalho, salvas no navegador.
+const LIVE_COLS_KEY = "utm7:live-cols:v1";
+const LIVE_COLS = [118, 112, 84, 56, 62, 200, 230, 190, 78, 36];
+const LIVE_COL_MIN = 36;
+
+function LiveFeed({ events }: { events: LiveEvent[] }) {
+  const [widths, setWidths] = useState<number[]>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(LIVE_COLS_KEY) || "null");
+      if (Array.isArray(saved) && saved.length === LIVE_COLS.length && saved.every((n) => Number(n) >= LIVE_COL_MIN))
+        return saved.map(Number);
+    } catch {}
+    return LIVE_COLS;
+  });
+  const startResize = (i: number, ev: React.PointerEvent) => {
+    ev.preventDefault();
+    const x0 = ev.clientX,
+      w0 = widths[i];
+    let last = widths;
+    const move = (e: PointerEvent) => {
+      last = widths.map((w, j) => (j === i ? Math.max(LIVE_COL_MIN, Math.round(w0 + e.clientX - x0)) : w));
+      setWidths(last);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      document.body.style.cursor = "";
+      try {
+        localStorage.setItem(LIVE_COLS_KEY, JSON.stringify(last));
+      } catch {}
+    };
+    document.body.style.cursor = "col-resize";
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  const resetWidths = () => {
+    setWidths(LIVE_COLS);
+    try {
+      localStorage.removeItem(LIVE_COLS_KEY);
+    } catch {}
+  };
+  const grip = (i: number) => (
+    <span
+      className="u-live-grip"
+      role="separator"
+      aria-orientation="vertical"
+      title="Arraste para ajustar a largura · duplo clique volta ao padrão"
+      onPointerDown={(e) => startResize(i, e)}
+      onDoubleClick={resetWidths}
+    />
+  );
+  const [types, setTypes] = useState<string[]>(Object.keys(LIVE_EVENTS));
+  const [lead, setLead] = useState("");
+  // Uma linha por pessoa; ao filtrar um lead, mostra a jornada inteira, com as repetições.
+  const people = livePerPerson(events);
+  const shown = (lead ? events.filter((e) => e.lead === lead).map((e) => ({ ...e, times: 1 })) : people).filter((e) =>
+    types.includes(e.event),
+  );
+  const counts = (k: string) => people.filter((e) => e.event === k && (!lead || e.lead === lead)).length;
+  const when = (t: string) => {
+    const m = t.match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
+    return m ? `${m[3]}/${m[2]} ${m[4]}:${m[5]}:${m[6] ?? "00"}` : t;
+  };
+  const duration = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  const shortPlacement = (p: string) =>
+    p
+      .replace(/Instagram/gi, "IG")
+      .replace(/Facebook/gi, "FB")
+      .replace(/Mobile_?/gi, "")
+      .replace(/_/g, " ")
+      .trim();
+  return (
+    <section className="u-panel u-live-panel">
+      <div className="u-live-toolbar">
+        {Object.entries(LIVE_EVENTS).map(([k, v]) => (
+          <button
+            key={k}
+            className={`u-live-chip ${v.cls} ${types.includes(k) ? "on" : ""}`}
+            onClick={() =>
+              setTypes((t) => (t.includes(k) ? t.filter((x) => x !== k) : [...t, k]))
+            }
+          >
+            {v.label} <strong>{counts(k)}</strong>
+          </button>
+        ))}
+        {lead && (
+          <button className="u-live-chip lead on" onClick={() => setLead("")}>
+            Lead {lead} <X size={13} />
+          </button>
+        )}
+      </div>
+      {shown.length ? (
+        <div className="u-table-wrap">
+          <table className="u-live-table" style={{ width: widths.reduce((a, b) => a + b, 0) }}>
+            <colgroup>
+              {widths.map((w, i) => (
+                <col key={i} style={{ width: w }} />
+              ))}
+            </colgroup>
+            <thead>
+              <tr>
+                <th>Quando{grip(0)}</th>
+                <th>Evento{grip(1)}</th>
+                <th>Lead{grip(2)}</th>
+                <th title="Tempo com a página visível na tela (não conta app em segundo plano)">Tempo{grip(3)}</th>
+                <th title="Até onde rolou a página">Rolou{grip(4)}</th>
+                <th>Campanha{grip(5)}</th>
+                <th>Conjunto{grip(6)}</th>
+                <th>Criativo{grip(7)}</th>
+                <th>Posic.{grip(8)}</th>
+                <th aria-label="Gravação" />
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((e, i) => (
+                <tr key={i}>
+                  <td className="u-live-when">{when(e.timestamp)}</td>
+                  <td>
+                    <span className={`u-live-tag ${LIVE_EVENTS[e.event]?.cls ?? ""}`}>
+                      {LIVE_EVENTS[e.event]?.label ?? e.event}
+                      {e.value ? ` · ${money(e.value)}` : ""}
+                    </span>
+                    {e.times > 1 && (
+                      <span className="u-live-times" title={`Esta pessoa entrou ${e.times} vezes; conta como 1. Clique no lead para ver todas.`}>
+                        {e.times}×
+                      </span>
+                    )}
+                  </td>
+                  <td>
+                    {e.lead ? (
+                      <button
+                        className="u-live-lead"
+                        style={leadStyle(e.lead)}
+                        title="Ver só a jornada deste lead"
+                        onClick={() => setLead(lead === e.lead ? "" : e.lead)}
+                      >
+                        {e.lead}
+                      </button>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                  <td className="u-live-num" title={e.stay ? "Tempo com a página na tela" : e.event === "page_view" ? "Ainda na página ou saída não registrada" : undefined}>
+                    {e.stay ? duration(e.stay.seconds) : e.event === "page_view" ? "—" : ""}
+                  </td>
+                  <td className="u-live-num">
+                    {e.stay ? (
+                      e.stay.offer ? (
+                        <span className="u-live-offer" title={`Chegou na oferta · rolou ${e.stay.scroll}%`}>oferta</span>
+                      ) : (
+                        `${e.stay.scroll}%`
+                      )
+                    ) : e.event === "page_view" ? "—" : ""}
+                  </td>
+                  <td title={e.campaign}>{e.campaign || "—"}</td>
+                  <td title={e.adset}>{e.adset || "—"}</td>
+                  <td title={e.ad}>{e.ad || "—"}</td>
+                  <td title={e.placement ? e.placement.replace(/_/g, " ") : undefined}>
+                    {e.placement ? shortPlacement(e.placement) : "—"}
+                  </td>
+                  <td>
+                    {e.lead ? (
+                      <a
+                        className="u-live-rec"
+                        href={clarityLink(e.lead)}
+                        target="_blank"
+                        rel="noreferrer"
+                        title="Abrir a gravação desta pessoa no Clarity"
+                      >
+                        <Video size={15} aria-label="Ver gravação" />
+                      </a>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <Empty
+          title="Nenhum evento no período"
+          text="Testes, bots e acessos sem anúncio ficam de fora, como no resto da UTM7."
+        />
+      )}
+    </section>
   );
 }

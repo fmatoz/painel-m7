@@ -114,6 +114,21 @@ export type DashboardData = {
     revenue: number;
   };
   campaignIds: string[];
+  live?: {
+    timestamp: string;
+    event: "page_view" | "initiate_checkout" | "pix_gerado" | "purchase";
+    campaign_id: string;
+    adset_id: string;
+    ad_id: string;
+    campaign: string;
+    adset: string;
+    ad: string;
+    placement: string;
+    lead: string;
+    value?: number;
+    /** Só em page_view: tempo com a página visível (s), rolagem máxima (%) e se chegou na oferta. */
+    stay?: { seconds: number; scroll: number; offer: boolean };
+  }[];
   account?: {
     prepaid: boolean;
     available: number | null;
