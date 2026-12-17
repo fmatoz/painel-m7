@@ -462,4 +462,6 @@ test("pending Pix counts once per customer and not when the customer already pai
   assert.equal(d.totals.pendingSales, 1);
   assert.equal(d.totals.pendingValue, 42.68);
   assert.equal(d.totals.purchases, 1);
+  // Pix gerado: Ingrid (2 Pix) e Ana (2 Pix, pagou 1) contam 1 cada.
+  assert.equal(d.totals.paymentAttempts, 2);
 });

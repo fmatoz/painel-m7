@@ -425,17 +425,22 @@ export function buildDashboard(sheet, catalog, request) {
     const offer = findOffer(r) || fallback?.offer || campaignOffer(a.campaign_id);
     return { a, offer, date: eventDate(r) };
   };
-  for (const r of attempts.values()) {
-    const { a, offer, date } = salesContext(r);
-    if (!isSelected(offer) || !inPeriod(date) || !matches(a)) continue;
-    add("paymentAttempts", 1, date, a);
-  }
-  // Pix pendente conta uma vez por cliente (telefone ou e-mail): quem gera 2 Pix ou já pagou outro não infla a conta.
+  // Cliente por telefone ou e-mail: quem gera 2 Pix conta uma vez.
   const customerKeys = (r) => {
     const phone = String(r.phone || "").replace(/\D+/g, "").slice(-9);
     const email = String(r.email || "").trim().toLowerCase();
     return [phone && `f${phone}`, email && `e${email}`].filter(Boolean);
   };
+  const attemptSeen = new Set();
+  for (const r of [...attempts.values()].sort((x, y) => String(x.timestamp).localeCompare(String(y.timestamp)))) {
+    const { a, offer, date } = salesContext(r);
+    if (!isSelected(offer) || !inPeriod(date) || !matches(a)) continue;
+    const keys = customerKeys(r).map((k) => `${date}:${k}`);
+    if (keys.some((k) => attemptSeen.has(k))) continue;
+    for (const k of keys) attemptSeen.add(k);
+    add("paymentAttempts", 1, date, a);
+  }
+  // Pix pendente conta uma vez por cliente: quem gera 2 Pix ou já pagou outro não infla a conta.
   const paidCustomers = new Set([...paid.values()].flatMap(customerKeys));
   const seenCustomers = new Set();
   const openPending = [...pending]
