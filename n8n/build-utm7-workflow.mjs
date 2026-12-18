@@ -149,7 +149,8 @@ const accountReports = add(
     sendBody: true,
     specifyBody: "json",
     jsonBody: e(
-      `{{ {operation:"dispatch",token:${ref(normal)}.token,payload:{action:"dashboard",since:${request}.since,until:${request}.until,connection_id:$json.connection_id}} }}`,
+      // O n8n encerra a expressão no primeiro "}}": o payload não pode ser a última chave.
+      `{{ {operation:"dispatch",payload:{action:"dashboard",since:${request}.since,until:${request}.until,connection_id:$json.connection_id},token:${ref(normal)}.token} }}`,
     ),
     options: {
       response: { response: { neverError: true, responseFormat: "json" } },

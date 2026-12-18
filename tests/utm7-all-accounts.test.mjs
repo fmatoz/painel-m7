@@ -57,3 +57,13 @@ test("fluxo: conta que não pôde ser lida vira erro, nunca soma parcial", () =>
   assert.equal(response.ok, false);
   assert.equal(response.status, 503);
 });
+
+test("fluxo: nenhuma expressão tem }} colado antes do fim, que o n8n leria como encerramento", () => {
+  const strings = [...sdk.matchAll(/expr\(("(?:[^"\\]|\\.)*")\)/g)].map((m) => JSON.parse(m[1]));
+  assert.ok(strings.length > 10);
+  for (const s of strings)
+    for (const part of s.split("{{").slice(1)) {
+      const code = part.slice(0, part.indexOf("}}"));
+      assert.doesNotThrow(() => new Function("$", "$json", "$response", `return (${code})`), s);
+    }
+});
