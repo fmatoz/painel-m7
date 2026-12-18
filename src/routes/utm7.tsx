@@ -56,6 +56,7 @@ import {
 } from "recharts";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { ALL_ACCOUNTS, staleAccounts, syncFailure, type SyncFailure } from "@/lib/utm7-sync.mjs";
 import { useUtm7Auth, Utm7Login } from "@/hooks/use-utm7-auth";
 import { utm7Api } from "@/lib/utm7-api";
 import { livePerPerson } from "@/lib/utm7-live.mjs";
@@ -483,7 +484,8 @@ function Utm7() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [activeOnly, setActiveOnly] = useState(false);
   const [colDialog, setColDialog] = useState(false),
-    [syncing, setSyncing] = useState(false);
+    [syncing, setSyncing] = useState(false),
+    [syncError, setSyncError] = useState<(SyncFailure & { key: string }) | null>(null);
   const [offerEdit, setOfferEdit] = useState<Partial<UtmOffer> | null>(null),
     [connEdit, setConnEdit] = useState<Partial<UtmConnection> | null>(null);
   const [budget, setBudget] = useState<MetricRow | null>(null),
@@ -711,6 +713,9 @@ function Utm7() {
     } catch {}
   }, [viewLoaded, tab, level, offerId, connectionId, preset, since, until]);
   const allowed = Boolean(profile?.active && profile.is_admin);
+  const allAccounts = connectionId === ALL_ACCOUNTS;
+  // Pausar e mudar orçamento só com uma conta escolhida, para nunca agir na conta errada.
+  const canEdit = Boolean(connectionId) && !allAccounts;
   const params = {
     since,
     until,
@@ -738,6 +743,8 @@ function Utm7() {
   const data = query.data,
     m = data?.totals,
     hasMeta = data?.quality.metaConnected ?? false;
+  const missingAccounts = (data?.accounts ?? []).filter((a) => !a.synced_at).map((a) => a.name);
+  const pickAccountHint = "Escolha uma conta para pausar, ativar ou mudar orçamento.";
   const available = data?.account?.available ?? null;
   const dailyBudget = (data?.tables.adset ?? [])
     .filter((r) => r.status === "ACTIVE" && r.budgetMinor)
@@ -761,33 +768,76 @@ function Utm7() {
   useEffect(() => {
     if (
       data?.connections.length &&
-      (!connectionId || !data.connections.some((c) => c.id === connectionId))
+      (!connectionId ||
+        (!allAccounts && !data.connections.some((c) => c.id === connectionId)))
     )
       setConnectionId(data.connections[0].id);
   }, [connectionId, data?.connections]);
   const refresh = () => qc.invalidateQueries({ queryKey: ["utm7"] });
-  const sync = async () => {
+  const syncKey = `${connectionId}:${since}:${until}`;
+  const syncAttempts = useRef(new Map<string, number>());
+  const sync = async (auto = false) => {
     if (!session || !connectionId) return;
     setSyncing(true);
     try {
+      if (allAccounts) {
+        // Uma conta por vez; a falha de uma não impede as outras.
+        const list = data?.accounts ?? [];
+        const targets = auto ? staleAccounts(list, Date.now()) : list;
+        const failures: { name: string; failure: SyncFailure }[] = [];
+        for (const a of targets) {
+          try {
+            await utm7Api({ action: "sync_meta", ...params, connection_id: a.id });
+          } catch (e) {
+            failures.push({ name: a.name, failure: syncFailure((e as Error).message) });
+          }
+        }
+        await refresh();
+        if (failures.length) {
+          const retryMs = Math.min(...failures.map((f) => f.failure.retryMs));
+          const text = failures
+            .map((f) => `${f.name}: ${f.failure.text.replace(/\.$/, "")}.`)
+            .join(" ");
+          syncAttempts.current.set(syncKey, Date.now() - 600000 + retryMs);
+          setSyncError({
+            temporary: failures.every((f) => f.failure.temporary),
+            text,
+            retryMs,
+            key: syncKey,
+          });
+          if (!auto) toast.error(`Não sincronizou: ${failures.map((f) => f.name).join(", ")}.`);
+        } else {
+          setSyncError(null);
+          if (!auto) toast.success("Todas as contas sincronizadas.");
+        }
+        return;
+      }
       await utm7Api({ action: "sync_meta", ...params });
+      setSyncError(null);
       await refresh();
-      toast.success("Meta sincronizada.");
+      if (!auto) toast.success("Meta sincronizada.");
     } catch (e) {
-      toast.error((e as Error).message);
+      const failure = syncFailure((e as Error).message);
+      // The notice in the page already tells automatic failures; a toast would repeat each time.
+      syncAttempts.current.set(syncKey, Date.now() - 600000 + failure.retryMs);
+      setSyncError({ ...failure, key: syncKey });
+      if (!auto) toast.error(failure.temporary ? "A Meta ainda não respondeu." : failure.text);
     } finally {
       setSyncing(false);
     }
   };
-  const syncAttempts = useRef(new Map<string, number>());
   useEffect(() => {
     if (!data || !connectionId || syncing || !validDates || !query.isSuccess) return;
-    const key = `${connectionId}:${since}:${until}`;
+    const key = syncKey;
     const now = Date.now();
+    if (allAccounts && !data.accounts) return;
     const lastSync = data.quality.metaSyncedAt ? new Date(data.quality.metaSyncedAt).getTime() : 0;
-    if (now - lastSync < 600000 || now - (syncAttempts.current.get(key) || 0) < 600000) return;
+    const fresh = data.accounts
+      ? !staleAccounts(data.accounts, now).length
+      : now - lastSync < 600000;
+    if (fresh || now - (syncAttempts.current.get(key) || 0) < 600000) return;
     syncAttempts.current.set(key, now);
-    void sync();
+    void sync(true);
   }, [data?.updatedAt, connectionId, since, until, syncing, validDates, query.isSuccess]);
   const setRange = (key: string) => {
     setPreset(key);
@@ -865,7 +915,7 @@ function Utm7() {
   const selectable = filtered.filter((r) => /^\d{5,30}$/.test(r.id));
   const selectedRows = selectable.filter((r) => selected.has(r.id));
   const openBulk = (action: "budget" | "ACTIVE" | "PAUSED") => {
-    if (!selectedRows.length || !connectionId) return;
+    if (!selectedRows.length || !canEdit) return;
     try {
       const rows =
         action === "budget"
@@ -882,7 +932,7 @@ function Utm7() {
     }
   };
   const toggleOne = (r: MetricRow) => {
-    if (!connectionId || !/^\d{5,30}$/.test(r.id)) return;
+    if (!canEdit || !/^\d{5,30}$/.test(r.id)) return;
     setBulk({
       action: r.status === "ACTIVE" ? "PAUSED" : "ACTIVE",
       rows: [{ ...r }],
@@ -922,10 +972,11 @@ function Utm7() {
       return '"' + s.replace(/"/g, '""') + '"';
     };
     const lines = [
-      ["Nome", "ID", ...cs.map((c) => c.label)],
+      ["Nome", "ID", ...(allAccounts ? ["Conta"] : []), ...cs.map((c) => c.label)],
       ...filtered.map((r) => [
         r.name,
         r.id,
+        ...(allAccounts ? [r.account ?? ""] : []),
         ...cs.map((c) => (c.meta && !hasMeta ? "" : c.format(r[c.key]))),
       ]),
     ];
@@ -1112,7 +1163,7 @@ function Utm7() {
               <button
                 className="u-button u-primary"
                 disabled={!connectionId || syncing || !validDates}
-                onClick={sync}
+                onClick={() => void sync()}
               >
                 {syncing ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
                 Sincronizar Meta
@@ -1149,6 +1200,9 @@ function Utm7() {
                 }}
               >
                 <option value="">Selecionar conta Meta</option>
+                {(data?.connections.length ?? 0) > 1 && (
+                  <option value={ALL_ACCOUNTS}>Todas as contas</option>
+                )}
                 {data?.connections.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -1156,6 +1210,14 @@ function Utm7() {
                 ))}
               </select>
             </label>
+            {data?.accounts
+              ?.filter((a) => a.balance?.available != null)
+              .map((a) => (
+                <span key={a.id} className="u-balance-chip" title={`Saldo disponível em ${a.name}`}>
+                  <Wallet size={14} />
+                  {a.name} <strong>{hideBalance ? "R$ •••••" : money(a.balance!.available!)}</strong>
+                </span>
+              ))}
             {available != null && (
               <span
                 className={`u-balance-chip ${balanceLow ? "low" : ""}`}
@@ -1246,15 +1308,33 @@ function Utm7() {
                 </span>
                 <small>Horário de Brasília · atualização do funil a cada minuto</small>
               </div>
-              {!hasMeta && (
-                <div className="u-notice">
+              {hasMeta && missingAccounts.length > 0 && syncError?.key !== syncKey && (
+                <div className="u-notice" role="status">
                   <TrendingUp size={18} />
                   <span>
-                    O funil já está disponível. Sincronize a Meta para carregar investimento,
-                    cliques e métricas de anúncio deste período.
+                    Soma incompleta: falta o gasto de {missingAccounts.join(", ")} neste período. O
+                    lucro e o ROI ainda estão maiores do que o real.
                   </span>
-                  <button onClick={sync} disabled={!connectionId || syncing}>
-                    Sincronizar
+                  <button onClick={() => void sync()} disabled={syncing}>
+                    {syncing ? "Sincronizando…" : "Sincronizar"}
+                  </button>
+                </div>
+              )}
+              {(!hasMeta || syncError?.key === syncKey) && (
+                <div className="u-notice" role="status">
+                  <TrendingUp size={18} />
+                  <span>
+                    {syncError?.key === syncKey
+                      ? syncError.text +
+                        (missingAccounts.length && hasMeta
+                          ? ` Falta na soma o gasto de ${missingAccounts.join(", ")}: o lucro e o ROI estão maiores do que o real.`
+                          : hasMeta
+                            ? " Os gastos na tela são da última sincronização."
+                            : "")
+                      : "O funil já está disponível. Sincronize a Meta para carregar investimento, cliques e métricas de anúncio deste período."}
+                  </span>
+                  <button onClick={() => void sync()} disabled={!connectionId || syncing}>
+                    {syncing ? "Tentando…" : syncError?.key === syncKey ? "Tentar agora" : "Sincronizar"}
                   </button>
                 </div>
               )}
@@ -1573,23 +1653,27 @@ function Utm7() {
                       <strong>{selectedRows.length} selecionados</strong>
                       <button
                         className="u-button"
-                        disabled={!connectionId}
+                        disabled={!canEdit}
+                        title={allAccounts ? pickAccountHint : undefined}
                         onClick={() => openBulk("ACTIVE")}
                       >
                         Ativar selecionados
                       </button>
                       <button
                         className="u-button"
-                        disabled={!connectionId}
+                        disabled={!canEdit}
+                        title={allAccounts ? pickAccountHint : undefined}
                         onClick={() => openBulk("PAUSED")}
                       >
                         Pausar selecionados
                       </button>
                       <button
                         className="u-button"
-                        disabled={!connectionId || level === "campaign"}
+                        disabled={!canEdit || level === "campaign"}
                         title={
-                          level === "campaign"
+                          allAccounts
+                            ? pickAccountHint
+                            :                           level === "campaign"
                             ? "O orçamento diário é editado nos conjuntos (ABO)."
                             : "Definir orçamento diário por conjunto"
                         }
@@ -1699,6 +1783,7 @@ function Utm7() {
                               </button>
                               <small>
                                 {r.id === "unattributed" ? "Eventos sem IDs de anúncio" : r.id}
+                                {r.account && ` · ${r.account}`}
                               </small>
                             </td>
                             {orderedColumns.map((c) => (
@@ -1716,7 +1801,7 @@ function Utm7() {
                                   <span className="u-status-cell">
                                     {/^\d{5,30}$/.test(r.id) &&
                                       hasMeta &&
-                                      Boolean(connectionId) && (
+                                      canEdit && (
                                         <button
                                           role="switch"
                                           aria-checked={r.status === "ACTIVE"}
@@ -1738,10 +1823,11 @@ function Utm7() {
                                   <button
                                     className="u-budget"
                                     onClick={() => setBudget(r)}
-                                    disabled={!hasMeta || !r.budgetMinor || !connectionId}
+                                    disabled={!hasMeta || !r.budgetMinor || !canEdit}
+                                    title={allAccounts ? pickAccountHint : undefined}
                                   >
                                     {r.budgetMinor ? money(r.budgetMinor / 100) : "—"}
-                                    {Boolean(r.budgetMinor) && <Pencil size={12} />}
+                                    {Boolean(r.budgetMinor) && canEdit && <Pencil size={12} />}
                                   </button>
                                 ) : c.meta && !hasMeta ? (
                                   "—"

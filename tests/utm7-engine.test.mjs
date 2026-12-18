@@ -480,3 +480,52 @@ test("live page views carry visible time and scroll from the LP exit event", () 
   const offerHit = run([pv, row("saida", "pageA", { offer_value: "91100" })]);
   assert.deepEqual(offerHit.live[0].stay, { seconds: 9, scroll: 100, offer: true });
 });
+
+const account2 = () => {
+  const p = structuredClone(meta.payload);
+  const swap = JSON.stringify(p)
+    .replaceAll(cid, "220255050101070580")
+    .replaceAll(sid, "220255050101080580")
+    .replaceAll(aid, "220255050101090580");
+  return JSON.parse(swap);
+};
+const open = { ...offer, campaign_ids: [] };
+const both = (second = account2()) => [
+  { connection_id: "c1", name: "CONTA 01", payload: meta.payload, synced_at: "2026-11-26T15:00:00+00:00" },
+  { connection_id: "c2", name: "CONTA 02", payload: second, synced_at: second && "2026-11-26T14:00:00+00:00" },
+];
+
+test("todas as contas: soma o gasto das duas e conta cada venda uma vez", () => {
+  const rows = [[row("page_view")], [sale()]];
+  const one = run(...rows, { offers: [open], report: { payload: meta.payload, synced_at: "x" } });
+  const all = run(...rows, { offers: [open], reports: both() });
+  assert.equal(one.totals.spend, 10);
+  assert.equal(all.totals.spend, 20);
+  assert.equal(all.totals.impressions, 2000);
+  assert.equal(all.totals.purchases, 1);
+  assert.equal(all.totals.revenue, one.totals.revenue);
+  assert.ok(Math.abs(all.totals.profit - (one.totals.profit - 10)) < 1e-9);
+  assert.equal(all.tables.ad.reduce((n, r) => n + r.spend, 0), 20);
+  assert.deepEqual(
+    all.tables.campaign.map((r) => [r.id, r.account, r.connection_id]).sort(),
+    [[cid, "CONTA 01", "c1"], ["220255050101070580", "CONTA 02", "c2"]],
+  );
+  // Vale o horário da conta mais atrasada.
+  assert.equal(all.quality.metaSyncedAt, "2026-11-26T14:00:00+00:00");
+  assert.equal(all.account, null);
+  assert.equal(one.accounts, undefined);
+});
+
+test("todas as contas: conta sem relatório aparece como faltando na soma", () => {
+  const all = run([], [], { offers: [open], reports: both(null) });
+  assert.equal(all.totals.spend, 10);
+  assert.deepEqual(all.accounts.map((a) => [a.name, Boolean(a.synced_at)]), [["CONTA 01", true], ["CONTA 02", false]]);
+  const none = run([], [], { offers: [open], reports: [] });
+  assert.equal(none.quality.metaConnected, false);
+});
+
+test("todas as contas: campanha nova não entra numa oferta escolhida quando há outra ativa", () => {
+  const other = { ...open, id: "offer2", name: "Outra", tracking_names: [] };
+  const all = run([row("page_view")], [], { offers: [open, other], reports: both() }, { offer_id: open.id });
+  assert.equal(all.totals.spend, 10);
+});

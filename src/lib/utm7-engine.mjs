@@ -139,6 +139,38 @@ export function accountBalance(account) {
   };
 }
 
+/** "Todas as contas": junta os relatórios num só e guarda de qual conta é cada campanha. */
+function mergeReports(reports) {
+  const synced = reports.filter((r) => r.payload);
+  const flat = (pickRows) => synced.flatMap((r) => pickRows(r.payload) ?? []);
+  const campaignAccount = new Map();
+  for (const r of synced) {
+    const ids = [
+      ...(r.payload.adsets ?? []).map((s) => s.campaign?.id),
+      ...(r.payload.daily ?? []).map((d) => d.campaign_id),
+      ...(r.payload.period?.campaign ?? []).map((c) => c.campaign_id),
+    ];
+    for (const id of ids)
+      if (id) campaignAccount.set(String(id), { connection_id: r.connection_id, account: r.name });
+  }
+  return {
+    campaignAccount,
+    payload: synced.length
+      ? {
+          adsets: flat((p) => p.adsets),
+          daily: flat((p) => p.daily),
+          period: {
+            campaign: flat((p) => p.period?.campaign),
+            adset: flat((p) => p.period?.adset),
+            ad: flat((p) => p.period?.ad),
+          },
+        }
+      : null,
+    // A soma é tão recente quanto a conta mais atrasada.
+    synced_at: synced.map((r) => String(r.synced_at)).sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null,
+  };
+}
+
 /** Aggregates private source rows. No customer identifiers leave this function. */
 export function buildDashboard(sheet, catalog, request) {
   const offers = catalog.offers ?? [];
@@ -167,7 +199,9 @@ export function buildDashboard(sheet, catalog, request) {
     .map((r) => (r.event ? r : { ...r, event: eventName(r) }))
     .filter((r) => !isTest(r));
   const sales = rawSales.filter((r) => !isTest(r));
-  const report = catalog.report?.payload ?? null;
+  const accounts = Array.isArray(catalog.reports) ? catalog.reports : null;
+  const merged = accounts ? mergeReports(accounts) : null;
+  const report = merged ? merged.payload : (catalog.report?.payload ?? null);
   const adsets = report?.adsets ?? [];
   const ads = new Map();
   const setMap = new Map(adsets.map((s) => [s.id, s]));
@@ -200,7 +234,12 @@ export function buildDashboard(sheet, catalog, request) {
     adsets.map((s) => s.campaign?.id && String(s.campaign.id)).filter((id) => id && !assigned.has(id)),
   );
   // Uma oferta só, sem lista fixa: a campanha nova passa a ser dela.
-  if (selected.length === 1 && !selected[0].campaign_ids?.length)
+  // Somando contas, a campanha nova pode ser de outra oferta: só assume se houver uma oferta ativa.
+  if (
+    selected.length === 1 &&
+    !selected[0].campaign_ids?.length &&
+    (!accounts || offers.filter((o) => o.active).length === 1)
+  )
     for (const id of unassigned) campaignsByOffer.get(selected[0].id).add(id);
   const campaignIds = new Set(selected.flatMap((o) => [...campaignsByOffer.get(o.id)]));
   // Vendo todas as ofertas: mostra a campanha nova mesmo sem dono definido.
@@ -579,12 +618,23 @@ export function buildDashboard(sheet, catalog, request) {
   for (const level of ["campaign", "adset", "ad"])
     views[level] = [...groups[level].values()]
       .map(finishMetrics)
+      .map((g) => (merged ? { ...g, ...merged.campaignAccount.get(g.campaign_id) } : g))
       .sort((a, b) => b.spend - a.spend || b.revenue - a.revenue || a.name.localeCompare(b.name));
   const knownVisitorCount = unique.visitors.size;
   return {
     offers,
     connections: catalog.connections ?? [],
     account: accountBalance(report?.account),
+    ...(accounts
+      ? {
+          accounts: accounts.map((r) => ({
+            id: r.connection_id,
+            name: r.name,
+            synced_at: r.payload ? r.synced_at : null,
+            balance: accountBalance(r.payload?.account),
+          })),
+        }
+      : {}),
     audit: catalog.audit ?? [],
     since: request.since,
     until: request.until,
@@ -621,7 +671,7 @@ export function buildDashboard(sheet, catalog, request) {
       excludedDiagnostics: rawTracking.filter(isTest).length + rawSales.filter(isTest).length,
       sheetsOk: !sheet?.error,
       metaConnected: Boolean(report),
-      metaSyncedAt: catalog.report?.synced_at ?? null,
+      metaSyncedAt: merged ? merged.synced_at : (catalog.report?.synced_at ?? null),
       sourceRows: rawTracking.length,
       salesRows: rawSales.length,
     },

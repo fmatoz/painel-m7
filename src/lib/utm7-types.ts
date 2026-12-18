@@ -78,6 +78,9 @@ export type MetricRow = Metrics & {
   status?: string;
   campaign_id: string;
   adset_id: string;
+  /** Só em "Todas as contas". */
+  connection_id?: string;
+  account?: string;
   budgetMinor: number | null;
   frequency: number | null;
 };
@@ -135,6 +138,13 @@ export type DashboardData = {
     pendingCharge: number | null;
     display: string;
   } | null;
+  /** Só em "Todas as contas": synced_at nulo = conta ainda fora da soma deste período. */
+  accounts?: {
+    id: string;
+    name: string;
+    synced_at: string | null;
+    balance: DashboardData["account"];
+  }[];
   recentSales: {
     date: string;
     timestamp: string;

@@ -26,7 +26,7 @@ function connect(a, b, output) {
 }
 function sql(id, name, query, values) {
   const operation={dispatch:"dispatch",save:"save_report",audit:"finish_budget",statusAudit:"finish_status"}[id];
-  const body=id==="dispatch" ? `{operation:"dispatch",token:${ref(normal)}.token,payload:${ref(gate)}.payload}` : `{...$json,operation:"${operation}",token:${ref(normal)}.token}`;
+  const body=id==="dispatch" ? `{operation:"dispatch",token:${ref(normal)}.token,payload:${ref(gate)}.payload.action==="dashboard"&&${ref(gate)}.payload.connection_id==="all"?{action:"dashboard",since:${ref(gate)}.payload.since,until:${ref(gate)}.payload.until}:${ref(gate)}.payload}` : `{...$json,operation:"${operation}",token:${ref(normal)}.token}`;
   return add(id,"n8n-nodes-base.httpRequest",4.5,name,{
     method:"POST",url:"http://utm7-gateway:8080/operation",authentication:"none",sendBody:true,specifyBody:"json",jsonBody:e(`{{ ${body} }}`),
     options:{response:{response:{neverError:true,responseFormat:"json"}},timeout:20000}
@@ -80,19 +80,21 @@ const choose = code(
   "choose",
   "Escolher operação autorizada",
   `const response=$input.first().json.response||{ok:false,status:503,error:'Armazenamento indisponível.'};const action=${request}.action;
-const route=response.ok?(action==='dashboard'?0:action==='sync_meta'?1:action==='prepare_budget'?2:action==='prepare_status'?3:4):4;
+const all=${request}.connection_id==='all'&&response.data?.connections?.length>0;
+const route=response.ok?(action==='dashboard'?(all?5:0):action==='sync_meta'?1:action==='prepare_budget'?2:action==='prepare_status'?3:4):4;
 return [{json:{route,response}}];`,
 );
 const route = add("route", "n8n-nodes-base.switch", 3.5, "Rotear operação", {
   mode: "expression",
-  numberOutputs: 5,
+  numberOutputs: 6,
   output: e("{{ $json.route }}"),
 });
 const respond = add("respond", "n8n-nodes-base.respondToWebhook", 1.5, "Responder UTM7", {
   respondWith: "json",
   responseBody: e("{{ $json.response }}"),
   options: {
-    responseCode: e("{{ $json.response?.status || ($json.response?.ok ? 200 : 400) }}"),
+    // A gateway may swap a 502 body for its own page, hiding the reason; ok:false still marks it.
+    responseCode: e("{{ $json.response?.status === 502 ? 200 : $json.response?.status || ($json.response?.ok ? 200 : 400) }}"),
     responseHeaders: {
       entries: [
         {
@@ -123,8 +125,35 @@ const sheets = add(
     },
   },
   {
+    executeOnce: true,
     credentials: {
       googleSheetsOAuth2Api: { id: "HhlohcHbTvRJs3Si", name: "projetopessoal sheets" },
+    },
+  },
+);
+// "Todas as contas": lê o relatório de cada conta, uma por item, pela mesma consulta de sempre.
+const listAccounts = code(
+  "listAccounts",
+  "Listar contas",
+  `return ${ref(db)}.response.data.connections.map(c=>({json:{connection_id:c.id,name:c.name}}));`,
+);
+const accountReports = add(
+  "accountReports",
+  "n8n-nodes-base.httpRequest",
+  4.5,
+  "Ler relatório de cada conta",
+  {
+    method: "POST",
+    url: "http://utm7-gateway:8080/operation",
+    authentication: "none",
+    sendBody: true,
+    specifyBody: "json",
+    jsonBody: e(
+      `{{ {operation:"dispatch",token:${ref(normal)}.token,payload:{action:"dashboard",since:${request}.since,until:${request}.until,connection_id:$json.connection_id}} }}`,
+    ),
+    options: {
+      response: { response: { neverError: true, responseFormat: "json" } },
+      timeout: 20000,
     },
   },
 );
@@ -138,7 +167,11 @@ const aggregate = code(
   engine +
     `\nconst response=${ref(db)}.response;const sheet=$input.first().json;
 if(sheet.error)return [{json:{response:{ok:false,status:502,error:'Não foi possível ler o Sheets. Verifique acesso e armazenamento da conta Google.'}}}];
-return [{json:{response:{ok:true,data:buildDashboard(sheet,response.data,${request})}}}];`,
+const catalog={...response.data};
+if(${request}.connection_id==='all'){const list=catalog.connections?.length?$('Listar contas').all():[];const read=list.length?$('Ler relatório de cada conta').all():[];
+if(read.length!==list.length||read.some(x=>!x.json.response?.ok))return [{json:{response:{ok:false,status:503,error:'Não foi possível ler todas as contas. Tente novamente em instantes.'}}}];
+catalog.reports=list.map((c,i)=>({...c.json,payload:read[i].json.response.data.report?.payload??null,synced_at:read[i].json.response.data.report?.synced_at??null}));}
+return [{json:{response:{ok:true,data:buildDashboard(sheet,catalog,${request})}}}];`,
 );
 
 // Recuperação WhatsApp num nó pequeno e separado: só os helpers e whatsappRecovery do motor.
@@ -193,7 +226,7 @@ function metaGet(id, name, suffix, query, paginate = false) {
       queryParameters: { parameters: query.map(([name, value]) => ({ name, value })) },
       options,
     },
-    { executeOnce: true },
+    { executeOnce: true, onError: "continueErrorOutput" },
   );
 }
 const account = metaGet("account", "Consultar conta Meta", "", [
@@ -251,12 +284,24 @@ for (const level of ["campaign", "adset", "ad"]) {
     ),
   );
 }
+const metaError = readFileSync(path.join(root, "../src/lib/utm7-meta-error.mjs"), "utf8")
+  .replace(/\r\n/g, "\n")
+  .replace(/^export /gm, "");
+// A refused report stops here: the next reports would fail too, only slower.
+const metaGate = add("metaGate", "n8n-nodes-base.switch", 3.5, "Meta respondeu?", {
+  mode: "expression",
+  numberOutputs: 2,
+  output: e("{{ $json.error ? 1 : 0 }}"),
+});
 const pack = code(
   "pack",
   "Preparar cache Meta",
-  `const collect=name=>$(name).all().map(x=>x.json);const batches={adsets:collect('Consultar conjuntos e anúncios'),daily:collect('Consultar métricas por dia'),campaign:collect('Consultar período campaign'),adset:collect('Consultar período adset'),ad:collect('Consultar período ad')};
-let error='';for(const pages of Object.values(batches)){const failure=pages.find(x=>x.error);if(failure)error='Meta: '+String(failure.error.message||'Acesso recusado.').slice(0,300);if(pages.at(-1)?.paging?.next)error='Há mais páginas do que o limite desta sincronização. Reduza o período.';}
-const account=$('Consultar conta Meta').first().json;if(account.error)error='Meta: '+String(account.error.message||'Conta indisponível.').slice(0,300);
+  metaError +
+    `\nconst collect=name=>[0,1].flatMap(o=>{try{return $(name).all(o).map(x=>x.json);}catch{return [];}});const batches={adsets:collect('Consultar conjuntos e anúncios'),daily:collect('Consultar métricas por dia'),campaign:collect('Consultar período campaign'),adset:collect('Consultar período adset'),ad:collect('Consultar período ad')};
+const account=collect('Consultar conta Meta')[0]||{};const pages=Object.values(batches).flat();
+const failure=[$input.first().json,account,...pages].find(x=>x?.error);let error=failure?metaErrorText(failure.error):'';
+if(!error&&(!account.id||Object.values(batches).some(p=>!p.length)))error=metaErrorText('sem resposta');
+if(!error&&Object.values(batches).some(p=>p.at(-1)?.paging?.next))error='Há mais páginas do que o limite desta sincronização. Reduza o período.';
 const flat=key=>batches[key].flatMap(p=>p.data||[]);const adsets=flat('adsets');if(adsets.some(s=>s.ads?.paging?.next))error='Um conjunto ultrapassou 100 anúncios. A sincronização não foi salva para evitar dados incompletos.';
 return [{json:{user_id:${ref(gate)}.user_id,connection_id:${request}.connection_id,since:${request}.since,until:${request}.until,payload:error?{error}:{account,adsets,daily:flat('daily'),period:{campaign:flat('campaign'),adset:flat('adset'),ad:flat('ad')}}}}];`,
 );
@@ -438,13 +483,19 @@ connect(identify, dispatch);
 connect(dispatch, choose);
 connect(choose, route);
 connect(route, sheets, 0);
+connect(route, listAccounts, 5);
+connect(listAccounts, accountReports);
+connect(accountReports, sheets);
 connect(sheets, aggregate);
 connect(aggregate, whatsapp);
 connect(whatsapp, respond);
 connect(route, account, 1);
 connect(account, sets);
 connect(sets, day);
-connect(day, periodNodes[0]);
+connect(day, metaGate);
+connect(metaGate, periodNodes[0], 0);
+connect(metaGate, pack, 1);
+for (const n of [account, sets, day, ...periodNodes]) connect(n, pack, 1);
 connect(periodNodes[0], periodNodes[1]);
 connect(periodNodes[1], periodNodes[2]);
 connect(periodNodes[2], pack);
@@ -512,8 +563,7 @@ sdk +=
   "\n.group('Acesso privado',[normalize,authenticate,identify,dispatch,choose,route],{description:'Valida sessão própria na VPS antes de consultar dados, sem dependência do Supabase.'})";
 sdk +=
   "\n.group('Sheets e atribuição',[sheets,aggregate,whatsapp],{description:'Lê tracking e vendas, elimina testes e duplicatas e calcula o funil por anúncio.'})";
-sdk +=
-  "\n.group('Sincronização Meta',[account,sets,day,period_campaign,period_adset,period_ad,pack,save],{description:'Consulta a Marketing API por nível e período e salva cache sem expor o token ao navegador.'})";
+// The Meta nodes have several exits to "pack", which n8n does not accept as a group.
 sdk +=
   "\n.group('Orçamento com confirmação',[liveBudget,checkBudget,budgetRoute,postBudget,budgetResult,audit,finishBudget],{description:'Confere conta, valor atual e confirmação; aplica orçamento e registra resultado sem mudar status.'})\n.group('Veiculação com confirmação',[liveStatus,checkStatus,statusRoute,postStatus,statusResult,statusAudit,finishStatus],{description:'Confere item, conta, estado atual e pais antes de ativar ou pausar, com auditoria privada.'});\n";
 writeFileSync(path.join(root, "utm7-vps-api.workflow.js"), sdk);
