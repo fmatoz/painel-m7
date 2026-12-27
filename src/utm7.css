@@ -2863,8 +2863,7 @@ body:has(.utm7-app[data-u-theme="dark"]) [data-sonner-toast][data-type="error"] 
 .u-live-rec{display:inline-flex;align-items:center}
 .u-live-table th{position:sticky;top:0;background:var(--u-card);text-align:left;color:var(--u-muted);font-weight:600;padding:8px 7px;border-bottom:1px solid var(--u-line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .u-live-table td{padding:8px 7px;border-bottom:1px solid var(--u-line);color:var(--u-body);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.u-live-row{background:color-mix(in srgb,var(--offer-color,transparent) 8%,transparent)}
-.u-live-row:hover{background:color-mix(in srgb,var(--offer-color,var(--u-muted)) 15%,transparent)}
+.u-live-row:hover{background:color-mix(in srgb,var(--u-muted) 8%,transparent)}
 .u-live-table .u-live-offer-name{padding-left:11px;font-weight:600;color:color-mix(in srgb,var(--offer-color,var(--u-body)) 85%,var(--u-ink));box-shadow:inset 3px 0 0 var(--offer-color,transparent)}
 .utm7-app[data-u-theme="light"] .u-live-offer-name{color:color-mix(in srgb,var(--offer-color,var(--u-body)) 45%,var(--u-ink))}
 .u-live-when{font-variant-numeric:tabular-nums;color:var(--u-muted)}

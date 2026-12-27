@@ -3429,8 +3429,8 @@ const LIVE_COLS_KEY_V1 = "utm7:live-cols:v1"; // sem a coluna Oferta
 const LIVE_COLS = [140, 118, 112, 84, 56, 62, 200, 230, 190, 78, 36];
 const LIVE_COL_MIN = 36;
 
-// Uma cor por oferta, na ordem do cadastro: tons bem separados, para não repetir entre ofertas.
-const OFFER_COLORS = ["#a78bfa", "#fb923c", "#22d3ee", "#f472b6", "#a3e635", "#60a5fa", "#facc15", "#f87171"];
+// Uma cor por oferta, na ordem do cadastro. Sem laranja/amarelo, azul ou verde: são as cores de Pix, checkout e venda.
+const OFFER_COLORS = ["#a78bfa", "#f472b6", "#22d3ee", "#f87171", "#cbd5e1", "#d946ef", "#c08a76"];
 
 function LiveFeed({ events, offers }: { events: LiveEvent[]; offers: { id: string }[] }) {
   const offerStyle = (id?: string) => {
