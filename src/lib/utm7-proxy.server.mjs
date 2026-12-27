@@ -3,6 +3,7 @@ const tokenPattern = /^[a-f0-9]{64}$/;
 const actions = new Set([
   "dashboard",
   "save_offer",
+  "delete_offer",
   "save_connection",
   "sync_meta",
   "prepare_budget",
@@ -106,6 +107,7 @@ export async function utm7Proxy(request, transport = fetch) {
         ([k]) => !["token", "user_id", "internal", "authorized", "is_admin", "active"].includes(k),
       ),
     );
+    if (p.action === "save_offer" && typeof p.active === "boolean") payload.active = p.active;
     payload.token = token;
   }
   if (!token && (operation === "session" || operation === "data"))
@@ -146,6 +148,11 @@ export async function utm7Proxy(request, transport = fetch) {
       delete data.internal;
       delete data.token;
       delete data.password_hash;
+      // Apagada (ver utm7-offer.mjs): some do painel, mas o motor ainda a usa na atribuição.
+      if (Array.isArray(data.offers))
+        data.offers = data.offers.filter(
+          (o) => !String(o?.product_id ?? "").startsWith("apagada:"),
+        );
     }
     return json({ ok: true, data });
   } catch {

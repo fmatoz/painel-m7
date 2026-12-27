@@ -43,17 +43,19 @@ const webhook = add("webhook", "n8n-nodes-base.webhook", 2.2, "Receber pedido UT
     allowedOrigins: "https://painel-m7.vercel.app,http://127.0.0.1:4177,http://localhost:4177",
   },
 });
+const offerGuard = readFileSync(path.join(root, "../src/lib/utm7-offer.mjs"), "utf8").replace(/\r\n/g, "\n").replace(/^export /gm, "");
 const normalize = code(
   "normalize",
   normal,
-  `const incoming=$input.first().json;let p=incoming.body||{};if(typeof p==='string'){try{p=JSON.parse(p);}catch{p={};}}
+  offerGuard +
+    `\nconst incoming=$input.first().json;let p=incoming.body||{};if(typeof p==='string'){try{p=JSON.parse(p);}catch{p={};}}
 if(!p||typeof p!=='object'||Array.isArray(p))p={};
-const actions=['dashboard','save_offer','save_connection','sync_meta','prepare_budget','prepare_status'];
+const actions=['dashboard','save_offer','delete_offer','save_connection','sync_meta','prepare_budget','prepare_status'];
 const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const clean=Object.fromEntries(Object.entries(p).filter(([k])=>!['token','user_id','internal','authorized','is_admin','active'].includes(k)));
 clean.action=actions.includes(p.action)?p.action:'invalid';clean.since=/^\\d{4}-\\d{2}-\\d{2}$/.test(p.since||'')?p.since:today;clean.until=/^\\d{4}-\\d{2}-\\d{2}$/.test(p.until||'')?p.until:today;
 if(new Date(clean.until)-new Date(clean.since)>92*86400000||clean.since>clean.until)clean.action='invalid';
-return [{json:{token:String(p.token||'').slice(0,12000),payload:clean}}];`,
+return [{json:{token:String(p.token||'').slice(0,12000),payload:offerPayload(clean,p)}}];`,
 );
 const authenticate = add("authenticate", "n8n-nodes-base.httpRequest", 4.5, auth, {
   method:"POST",url:"http://utm7-gateway:8080/auth",authentication:"none",sendBody:true,specifyBody:"json",

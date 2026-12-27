@@ -40,6 +40,7 @@ import {
   ShoppingBag,
   SlidersHorizontal,
   Target,
+  Trash2,
   TrendingUp,
   X,
   Radio,
@@ -492,6 +493,7 @@ function Utm7() {
   const [colDialog, setColDialog] = useState(false),
     [syncing, setSyncing] = useState(false),
     [syncError, setSyncError] = useState<(SyncFailure & { key: string }) | null>(null);
+  const [offerDelete, setOfferDelete] = useState<UtmOffer | null>(null);
   const [offerEdit, setOfferEdit] = useState<Partial<UtmOffer> | null>(null),
     [connEdit, setConnEdit] = useState<Partial<UtmConnection> | null>(null);
   const [budget, setBudget] = useState<MetricRow | null>(null),
@@ -779,6 +781,10 @@ function Utm7() {
     )
       setConnectionId(data.connections[0].id);
   }, [connectionId, data?.connections]);
+  // Oferta apagada em outro aparelho: volta para "Todas as ofertas ativas".
+  useEffect(() => {
+    if (data && offerId && !data.offers.some((o) => o.id === offerId)) setOfferId("");
+  }, [offerId, data]);
   const refresh = () => qc.invalidateQueries({ queryKey: ["utm7"] });
   const syncKey = `${connectionId}:${since}:${until}`;
   const syncAttempts = useRef(new Map<string, number>());
@@ -869,13 +875,17 @@ function Utm7() {
       setUntil(end);
     }
   };
-  const save = async (action: string, payload: Record<string, unknown>) => {
+  const save = async (
+    action: string,
+    payload: Record<string, unknown>,
+    message = "Configuração salva.",
+  ) => {
     if (!session) return false;
     setSaving(true);
     try {
       await utm7Api({ action, ...payload });
       await refresh();
-      toast.success("Configuração salva.");
+      toast.success(message);
       return true;
     } catch (e) {
       toast.error((e as Error).message);
@@ -2136,6 +2146,13 @@ function Utm7() {
                           >
                             <Pencil size={16} />
                           </button>
+                          <button
+                            className="u-icon-button u-offer-delete"
+                            aria-label={`Apagar ${o.name}`}
+                            onClick={() => setOfferDelete(o)}
+                          >
+                            <Trash2 size={16} />
+                          </button>
                         </div>
                         <h2>{o.name}</h2>
                         <p className="u-offer-price">
@@ -2554,6 +2571,47 @@ function Utm7() {
               }}
             />
           )}
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={Boolean(offerDelete)}
+        onOpenChange={(open) => !open && !saving && setOfferDelete(null)}
+      >
+        <DialogContent data-u-theme={theme} className="u-dialog">
+          <DialogTitle>Apagar {offerDelete?.name}?</DialogTitle>
+          <DialogDescription>
+            A oferta e os resultados dela saem do UTM7, e não dá para desfazer por aqui. As vendas
+            continuam na planilha, e nada muda na página, no checkout nem nos anúncios.
+          </DialogDescription>
+          <div className="u-delete-actions">
+            <button className="u-button" disabled={saving} onClick={() => setOfferDelete(null)}>
+              Cancelar
+            </button>
+            <button
+              className="u-button u-delete-confirm"
+              disabled={saving}
+              onClick={async () => {
+                if (!offerDelete) return;
+                const { active: _active, ...o } = offerDelete;
+                const done = await save(
+                  "delete_offer",
+                  {
+                    ...o,
+                    price: Number(o.price),
+                    cost_per_sale: Number(o.cost_per_sale),
+                    confirmed: true,
+                  },
+                  "Oferta apagada.",
+                );
+                if (!done) return;
+                if (offerId === offerDelete.id) setOfferId("");
+                setOfferDelete(null);
+              }}
+            >
+              <Trash2 size={15} />
+              {saving ? "Apagando…" : "Apagar oferta"}
+            </button>
+          </div>
         </DialogContent>
       </Dialog>
       <Dialog open={Boolean(connEdit)} onOpenChange={(open) => !open && setConnEdit(null)}>

@@ -1125,6 +1125,22 @@
 .u-offer-top > .u-icon-button {
   margin-left: auto;
 }
+.u-offer-top > .u-offer-delete {
+  margin-left: 0;
+}
+.u-offer-delete:hover {
+  color: var(--u-danger);
+}
+.u-delete-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.u-button.u-delete-confirm {
+  color: var(--u-danger);
+  border-color: var(--u-danger);
+}
 .u-offer-card h2 {
   font-size: 17px;
   font-weight: 600;
