@@ -535,3 +535,16 @@ test("todas as contas: campanha nova não entra numa oferta escolhida quando há
   const all = run([row("page_view")], [], { offers: [open, other], reports: both() }, { offer_id: open.id });
   assert.equal(all.totals.spend, taxed(10));
 });
+test("a refund on a later day lowers that day's profit and leaves the sale day alone", () => {
+  const rows = [
+    sale(),
+    sale({ event: "payment_refunded", payment_status: "refunded", timestamp: "2026-11-27 10:28:59" }),
+  ];
+  const saleDay = run([], rows, {}, { since: "2026-11-26", until: "2026-11-26" });
+  assert.equal(saleDay.totals.refunds, 0);
+  assert.ok(Math.abs(saleDay.totals.profit - 13.72) < 1e-9);
+  const refundDay = run([], rows, {}, { since: "2026-11-27", until: "2026-11-27" });
+  assert.equal(refundDay.totals.purchases, 0);
+  assert.equal(refundDay.totals.refunds, 1);
+  assert.ok(Math.abs(refundDay.totals.profit + 14.97) < 1e-9);
+});

@@ -156,6 +156,7 @@ type KpiId =
   | "netRevenue"
   | "spend"
   | "profit"
+  | "refunds"
   | "roas"
   | "roi"
   | "margin"
@@ -172,6 +173,7 @@ const kpiLabels: Record<KpiId, string> = {
   netRevenue: "Faturamento líquido",
   spend: "Gastos com anúncios (com imposto)",
   profit: "Lucro",
+  refunds: "Reembolsos",
   roas: "ROAS",
   roi: "ROI",
   margin: "Margem",
@@ -189,6 +191,7 @@ const defaultKpis: { id: KpiId; visible: boolean }[] = (
     "revenue",
     "spend",
     "profit",
+    "refunds",
     "roas",
     "roi",
     "cpa",
@@ -202,7 +205,7 @@ const defaultKpis: { id: KpiId; visible: boolean }[] = (
     "ctr",
     "cpm",
   ] as KpiId[]
-).map((id, i) => ({ id, visible: i < 6 }));
+).map((id, i) => ({ id, visible: i < 7 }));
 const KPIS_KEY = "utm7:overview-kpis:v1";
 function loadKpis(raw: unknown) {
   if (!Array.isArray(raw)) return defaultKpis;
@@ -214,6 +217,10 @@ function loadKpis(raw: unknown) {
   if (!out.some((o) => o.id === "pendingSales")) {
     const at = out.findIndex((o) => o.id === "purchases");
     out.splice(at < 0 ? out.length : at + 1, 0, { id: "pendingSales", visible: true });
+  }
+  if (!out.some((o) => o.id === "refunds")) {
+    const at = out.findIndex((o) => o.id === "profit");
+    out.splice(at < 0 ? out.length : at + 1, 0, { id: "refunds", visible: true });
   }
   for (const d of defaultKpis) if (!out.some((o) => o.id === d.id)) out.push(d);
   return out;
@@ -237,16 +244,22 @@ function kpiDefs(m: Metrics, hasMeta: boolean, balance: BalanceView = null) {
     },
     netRevenue: {
       value: money(m.netRevenue),
-      note: "Após taxas e estornos",
+      note: "Após taxa da plataforma e reembolsos",
       icon: <ShoppingBag />,
       accent: "green",
     },
     spend: { value: meta(money(m.spend)), note: "Meta Ads + 12,15% de impostos", icon: <MousePointer2 /> },
     profit: {
       value: meta(money(m.profit)),
-      note: "Após mídia, taxas, estornos e custo",
+      note: "Após anúncios com imposto, taxas, reembolsos e custo",
       icon: <TrendingUp />,
       accent: hasMeta && m.profit < 0 ? "red" : "green",
+    },
+    refunds: {
+      value: money(m.refundValue),
+      note: `${integer(m.refunds)} ${m.refunds === 1 ? "reembolso" : "reembolsos"} no período`,
+      icon: <ShoppingBag />,
+      accent: m.refunds > 0 ? "red" : "neutral",
     },
     roas: { value: meta(r2(m.roas)), note: "Faturamento bruto ÷ gastos", icon: <Target /> },
     roi: {
@@ -414,7 +427,7 @@ const columns: Column[] = [
     help: "Frequência do período fornecida pela Meta para este nível; não é soma das frequências diárias.",
   },
   { key: "profit", label: "Lucro estimado", format: money, meta: true },
-  { key: "refunds", label: "Estornos", format: integer },
+  { key: "refunds", label: "Reembolsos", format: integer },
   {
     key: "metaPurchases",
     label: "Compras Meta",
@@ -2688,12 +2701,12 @@ function Utm7() {
               estimado ÷ investimento × 100.
             </p>
             <p>
-              <strong>Lucro estimado:</strong> receita menos mídia, taxas, estornos e custo por
+              <strong>Lucro estimado:</strong> receita menos mídia, taxas, reembolsos e custo por
               venda cadastrado. A mídia já inclui os impostos cobrados pela Meta; outros impostos e
               despesas não informadas ficam de fora.
             </p>
             <p>
-              <strong>Datas:</strong> Brasília no Sheets; mídia segue o fuso da conta Meta. Estornos
+              <strong>Datas:</strong> Brasília no Sheets; mídia segue o fuso da conta Meta. Reembolsos
               entram na data da notificação. A atribuição por clique pode diferir da janela da Meta.
             </p>
             <p>
