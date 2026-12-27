@@ -44,10 +44,10 @@ test("fluxo: escolhe o caminho de todas as contas só no painel", () => {
 });
 test("fluxo: soma as contas e mantém a conta única como era", () => {
   const all = run("aggregate", accounts(), { valueRanges: [] })[0].json.response.data;
-  assert.equal(all.totals.spend, 35);
+  assert.ok(Math.abs(all.totals.spend - 35 / (1 - 0.1215)) < 1e-9);
   assert.equal(all.accounts.length, 2);
   const one = run("aggregate", base("c1"), { valueRanges: [] })[0].json.response.data;
-  assert.equal(one.totals.spend, 10);
+  assert.ok(Math.abs(one.totals.spend - 10 / (1 - 0.1215)) < 1e-9);
   assert.equal(one.accounts, undefined);
 });
 test("fluxo: conta que não pôde ser lida vira erro, nunca soma parcial", () => {

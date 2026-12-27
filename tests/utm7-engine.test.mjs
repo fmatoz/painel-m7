@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildDashboard, number, dateKey } from "../src/lib/utm7-engine.mjs";
+import { buildDashboard, number, dateKey, META_TAX_FACTOR } from "../src/lib/utm7-engine.mjs";
+const taxed = (n) => n * META_TAX_FACTOR;
 const cid = "120255050101070580",
   sid = "120255050101080580",
   aid = "120255050101090580";
@@ -151,7 +152,7 @@ test("LP IC and actual payment attempts are separate funnel stages", () => {
   assert.equal(d.totals.checkouts, 1);
   assert.equal(d.totals.paymentAttempts, 3);
   assert.equal(d.totals.purchases, 1);
-  assert.equal(d.totals.costPaymentAttempt, 10 / 3);
+  assert.ok(Math.abs(d.totals.costPaymentAttempt - taxed(10) / 3) < 1e-9);
   assert.equal(d.totals.paymentAttemptRate, 300);
   assert.equal(d.tables.ad[0].paymentAttempts, 3);
   assert.equal(d.daily[0].paymentAttempts, 3);
@@ -222,14 +223,19 @@ test("zero denominators remain unavailable rather than fabricated zero costs", (
   assert.equal(d.totals.roi, null);
   assert.equal(d.totals.roas, null);
 });
+// Débitos reais no Mercado Pago em 25/12/2026: a Meta mostra o gasto sem os 12,15% de impostos.
+test("Meta spend includes the taxes debited on top of the reported amount", () => {
+  assert.ok(Math.abs(taxed(200.52) - 228.26) < 0.02);
+  assert.ok(Math.abs(taxed(200.25) - 227.94) < 0.02);
+});
 test("CPA, link CTR, CPC, ROAS and ROI use source totals and actual fees", () => {
   const d = run([row("page_view")], [sale()], { report: meta });
-  assert.equal(d.totals.spend, 10);
-  assert.equal(d.totals.cpc, 0.5);
+  assert.equal(d.totals.spend, taxed(10));
+  assert.ok(Math.abs(d.totals.cpc - taxed(0.5)) < 1e-9);
   assert.equal(d.totals.ctr, 2);
-  assert.equal(d.totals.cpm, 10);
-  assert.equal(d.totals.roas, 1.497);
-  assert.ok(Math.abs(d.totals.roi - 1.372) < 0.00001);
+  assert.ok(Math.abs(d.totals.cpm - taxed(10)) < 1e-9);
+  assert.ok(Math.abs(d.totals.roas - 14.97 / taxed(10)) < 1e-9);
+  assert.ok(Math.abs(d.totals.roi - 13.72 / taxed(10)) < 1e-9);
   assert.equal(d.totals.hookRate, 20);
 });
 test("frequency uses the matching period and level instead of summing ad/daily frequency", () => {
@@ -499,13 +505,13 @@ test("todas as contas: soma o gasto das duas e conta cada venda uma vez", () => 
   const rows = [[row("page_view")], [sale()]];
   const one = run(...rows, { offers: [open], report: { payload: meta.payload, synced_at: "x" } });
   const all = run(...rows, { offers: [open], reports: both() });
-  assert.equal(one.totals.spend, 10);
-  assert.equal(all.totals.spend, 20);
+  assert.equal(one.totals.spend, taxed(10));
+  assert.equal(all.totals.spend, taxed(20));
   assert.equal(all.totals.impressions, 2000);
   assert.equal(all.totals.purchases, 1);
   assert.equal(all.totals.revenue, one.totals.revenue);
-  assert.ok(Math.abs(all.totals.profit - (one.totals.profit - 10)) < 1e-9);
-  assert.equal(all.tables.ad.reduce((n, r) => n + r.spend, 0), 20);
+  assert.ok(Math.abs(all.totals.profit - (one.totals.profit - taxed(10))) < 1e-9);
+  assert.equal(all.tables.ad.reduce((n, r) => n + r.spend, 0), taxed(20));
   assert.deepEqual(
     all.tables.campaign.map((r) => [r.id, r.account, r.connection_id]).sort(),
     [[cid, "CONTA 01", "c1"], ["220255050101070580", "CONTA 02", "c2"]],
@@ -518,7 +524,7 @@ test("todas as contas: soma o gasto das duas e conta cada venda uma vez", () => 
 
 test("todas as contas: conta sem relatório aparece como faltando na soma", () => {
   const all = run([], [], { offers: [open], reports: both(null) });
-  assert.equal(all.totals.spend, 10);
+  assert.equal(all.totals.spend, taxed(10));
   assert.deepEqual(all.accounts.map((a) => [a.name, Boolean(a.synced_at)]), [["CONTA 01", true], ["CONTA 02", false]]);
   const none = run([], [], { offers: [open], reports: [] });
   assert.equal(none.quality.metaConnected, false);
@@ -527,5 +533,5 @@ test("todas as contas: conta sem relatório aparece como faltando na soma", () =
 test("todas as contas: campanha nova não entra numa oferta escolhida quando há outra ativa", () => {
   const other = { ...open, id: "offer2", name: "Outra", tracking_names: [] };
   const all = run([row("page_view")], [], { offers: [open, other], reports: both() }, { offer_id: open.id });
-  assert.equal(all.totals.spend, 10);
+  assert.equal(all.totals.spend, taxed(10));
 });

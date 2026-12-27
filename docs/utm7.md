@@ -40,7 +40,8 @@ Reconquiste já está associado à campanha `120255050101070580`, conta `2338962
 - Mapeamento explícito de campanhas na oferta tem prioridade. Sem ele, as campanhas são identificadas pelas UTMs recebidas para os nomes cadastrados. Campanhas compartilhadas por ofertas não permitem dividir investimento sem critérios adicionais; cadastre campanhas distintas para comparar ofertas.
 - CPC = investimento / cliques no link; CTR = cliques no link / impressões; CPM = investimento × 1.000 / impressões.
 - CPA = investimento / compras aprovadas; ROAS = receita bruta / investimento.
-- Lucro estimado = receita bruta − taxas registradas − estornos − custo por venda cadastrado − mídia. Não inclui impostos ou despesas não informadas.
+- Lucro estimado = receita bruta − taxas registradas − estornos − custo por venda cadastrado − mídia. Não inclui outros impostos ou despesas não informadas.
+- Mídia/investimento = gasto informado pela Meta ÷ (1 − 0,1215): a Meta debita PIS/Cofins e ISS por cima do valor do Gerenciador. O fator fica em `META_TAX_FACTOR` (`src/lib/utm7-engine.mjs`) e vale para CPA, CPC, CPM, ROAS, ROI, margem e lucro. Orçamentos continuam no valor da Meta, sem imposto.
 - ROI = lucro estimado / investimento × 100. Não é sinônimo de ROAS.
 - Frequência vem do relatório exato por nível/período da Meta. Não se somam frequências diárias ou de anúncios para fabricar frequência total.
 - Taxa de gancho = reproduções de 3s / impressões. Os vídeos atuais têm duração superior a 3s.

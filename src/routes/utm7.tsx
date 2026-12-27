@@ -169,7 +169,7 @@ type KpiId =
 const kpiLabels: Record<KpiId, string> = {
   revenue: "Faturamento bruto",
   netRevenue: "Faturamento líquido",
-  spend: "Gastos com anúncios",
+  spend: "Gastos com anúncios (com imposto)",
   profit: "Lucro",
   roas: "ROAS",
   roi: "ROI",
@@ -240,7 +240,7 @@ function kpiDefs(m: Metrics, hasMeta: boolean, balance: BalanceView = null) {
       icon: <ShoppingBag />,
       accent: "green",
     },
-    spend: { value: meta(money(m.spend)), note: "Fonte: Meta Ads", icon: <MousePointer2 /> },
+    spend: { value: meta(money(m.spend)), note: "Meta Ads + 12,15% de impostos", icon: <MousePointer2 /> },
     profit: {
       value: meta(money(m.profit)),
       note: "Após mídia, taxas, estornos e custo",
@@ -307,7 +307,13 @@ const columns: Column[] = [
     meta: true,
     help: "Disponível no nível de conjuntos de anúncios.",
   },
-  { key: "spend", label: "Investimento", format: money, meta: true },
+  {
+    key: "spend",
+    label: "Investimento",
+    format: money,
+    meta: true,
+    help: "Gasto da Meta com os impostos cobrados no débito (12,15% por dentro). Fica cerca de 13,8% acima do Gerenciador.",
+  },
   {
     key: "purchases",
     label: "Compras",
@@ -2625,7 +2631,8 @@ function Utm7() {
             </p>
             <p>
               <strong>Lucro estimado:</strong> receita menos mídia, taxas, estornos e custo por
-              venda cadastrado. Não inclui impostos ou despesas não informadas.
+              venda cadastrado. A mídia já inclui os impostos cobrados pela Meta; outros impostos e
+              despesas não informadas ficam de fora.
             </p>
             <p>
               <strong>Datas:</strong> Brasília no Sheets; mídia segue o fuso da conta Meta. Estornos

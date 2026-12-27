@@ -1,3 +1,4 @@
+export const META_TAX_FACTOR = 1 / (1 - 0.1215);
 export function number(value) {
   if (typeof value === "number") return Number.isFinite(value) ? value : 0;
   const s = String(value ?? "").replace(/R\$|\s/g, "");
@@ -586,7 +587,8 @@ export function buildDashboard(sheet, catalog, request) {
     const a = { campaign_id: r.campaign_id, adset_id: r.adset_id, ad_id: r.ad_id };
     if (!matches(a) || !inPeriod(r.date_start)) continue;
     const values = {
-      spend: number(r.spend),
+      // A Meta informa o gasto sem impostos; o débito real inclui PIS/Cofins + ISS (12,15% por dentro).
+      spend: number(r.spend) * META_TAX_FACTOR,
       impressions: number(r.impressions),
       clicks: number(r.inline_link_clicks),
       video3s: action(r.actions, "video_view"),
