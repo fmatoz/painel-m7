@@ -126,6 +126,9 @@ export type DashboardData = {
     campaign: string;
     adset: string;
     ad: string;
+    /** Ausentes enquanto a API não manda a oferta. */
+    offer_id?: string;
+    offer?: string;
     placement: string;
     lead: string;
     value?: number;

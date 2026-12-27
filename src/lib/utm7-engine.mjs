@@ -358,8 +358,8 @@ export function buildDashboard(sheet, catalog, request) {
     for (const c of String(id)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
     return (h >>> 0).toString(36).toUpperCase().padStart(6, "0").slice(-6);
   };
-  const pushLive = (r, event, a, placement, lead, extra = {}) =>
-    live.push({ timestamp: String(r.timestamp || r.data || ""), event, ...a, placement, lead: leadCode(lead), ...extra });
+  const pushLive = (r, event, a, offer, placement, lead, extra = {}) =>
+    live.push({ timestamp: String(r.timestamp || r.data || ""), event, ...a, offer_id: offer.id, offer: offer.name, placement, lead: leadCode(lead), ...extra });
   let unidentifiable = 0,
     unattributedCheckouts = 0;
   const eventIds = new Set();
@@ -417,7 +417,7 @@ export function buildDashboard(sheet, catalog, request) {
     const placement = placementOf(r) || byClick.get(r.click_id)?.placement || "";
     if (browser && r.click_id) leadOf.set(r.click_id, browser);
     if (r.event === "page_view" || r.event === "initiate_checkout")
-      pushLive(r, r.event, a, placement, browser || r.click_id || "",
+      pushLive(r, r.event, a, offer, placement, browser || r.click_id || "",
         r.event === "page_view" ? { page: pageKey(r, "page_view") } : {});
     if (r.event === "page_view") {
       add("pageViews", 1, date, a);
@@ -567,7 +567,7 @@ export function buildDashboard(sheet, catalog, request) {
       if (keys.some((k) => livePix.has(k))) continue;
       for (const k of keys) livePix.add(k);
     }
-    pushLive(r, isPaid ? "purchase" : "pix_gerado", a,
+    pushLive(r, isPaid ? "purchase" : "pix_gerado", a, offer,
       placementOf(r) || byClick.get(r.click_id)?.placement || "",
       leadOf.get(r.click_id) || r.click_id || "",
       { value: number(r.value_gross) });

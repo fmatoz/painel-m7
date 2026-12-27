@@ -1575,7 +1575,7 @@ function Utm7() {
                   </div>
                 </>
               )}
-              {tab === "live" && data && <LiveFeed events={data.live ?? []} />}
+              {tab === "live" && data && <LiveFeed events={data.live ?? []} offers={data.offers} />}
               {tab === "campaigns" && (
                 <section className="u-panel u-campaign-panel">
                   <div className="u-table-toolbar">
@@ -3411,16 +3411,29 @@ const clarityLink = (lead: string) =>
   `https://clarity.microsoft.com/projects/view/${CLARITY_PROJECT}/impressions?date=Last%2030%20days&CustomUserId=is%3B${encodeURIComponent(lead)}`;
 
 // Larguras das colunas do Ao vivo (px): ajustáveis arrastando a borda do cabeçalho, salvas no navegador.
-const LIVE_COLS_KEY = "utm7:live-cols:v1";
-const LIVE_COLS = [118, 112, 84, 56, 62, 200, 230, 190, 78, 36];
+const LIVE_COLS_KEY = "utm7:live-cols:v2";
+const LIVE_COLS_KEY_V1 = "utm7:live-cols:v1"; // sem a coluna Oferta
+const LIVE_COLS = [140, 118, 112, 84, 56, 62, 200, 230, 190, 78, 36];
 const LIVE_COL_MIN = 36;
 
-function LiveFeed({ events }: { events: LiveEvent[] }) {
+// Uma cor por oferta, na ordem do cadastro: tons bem separados, para não repetir entre ofertas.
+const OFFER_COLORS = ["#a78bfa", "#fb923c", "#22d3ee", "#f472b6", "#a3e635", "#60a5fa", "#facc15", "#f87171"];
+
+function LiveFeed({ events, offers }: { events: LiveEvent[]; offers: { id: string }[] }) {
+  const offerStyle = (id?: string) => {
+    const i = offers.findIndex((o) => o.id === id);
+    return i < 0
+      ? undefined
+      : ({ "--offer-color": OFFER_COLORS[i % OFFER_COLORS.length] } as React.CSSProperties);
+  };
   const [widths, setWidths] = useState<number[]>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(LIVE_COLS_KEY) || "null");
       if (Array.isArray(saved) && saved.length === LIVE_COLS.length && saved.every((n) => Number(n) >= LIVE_COL_MIN))
         return saved.map(Number);
+      const old = JSON.parse(localStorage.getItem(LIVE_COLS_KEY_V1) || "null");
+      if (Array.isArray(old) && old.length === LIVE_COLS.length - 1 && old.every((n) => Number(n) >= LIVE_COL_MIN))
+        return [LIVE_COLS[0], ...old.map(Number)];
     } catch {}
     return LIVE_COLS;
   });
@@ -3449,6 +3462,7 @@ function LiveFeed({ events }: { events: LiveEvent[] }) {
     setWidths(LIVE_COLS);
     try {
       localStorage.removeItem(LIVE_COLS_KEY);
+      localStorage.removeItem(LIVE_COLS_KEY_V1);
     } catch {}
   };
   const grip = (i: number) => (
@@ -3511,21 +3525,23 @@ function LiveFeed({ events }: { events: LiveEvent[] }) {
             </colgroup>
             <thead>
               <tr>
-                <th>Quando{grip(0)}</th>
-                <th>Evento{grip(1)}</th>
-                <th>Lead{grip(2)}</th>
-                <th title="Tempo com a página visível na tela (não conta app em segundo plano)">Tempo{grip(3)}</th>
-                <th title="Até onde rolou a página">Rolou{grip(4)}</th>
-                <th>Campanha{grip(5)}</th>
-                <th>Conjunto{grip(6)}</th>
-                <th>Criativo{grip(7)}</th>
-                <th>Posic.{grip(8)}</th>
+                <th>Oferta{grip(0)}</th>
+                <th>Quando{grip(1)}</th>
+                <th>Evento{grip(2)}</th>
+                <th>Lead{grip(3)}</th>
+                <th title="Tempo com a página visível na tela (não conta app em segundo plano)">Tempo{grip(4)}</th>
+                <th title="Até onde rolou a página">Rolou{grip(5)}</th>
+                <th>Campanha{grip(6)}</th>
+                <th>Conjunto{grip(7)}</th>
+                <th>Criativo{grip(8)}</th>
+                <th>Posic.{grip(9)}</th>
                 <th aria-label="Gravação" />
               </tr>
             </thead>
             <tbody>
               {shown.map((e, i) => (
-                <tr key={i}>
+                <tr key={i} className="u-live-row" style={offerStyle(e.offer_id)}>
+                  <td className="u-live-offer-name" title={e.offer}>{e.offer || "—"}</td>
                   <td className="u-live-when">{when(e.timestamp)}</td>
                   <td>
                     <span className={`u-live-tag ${LIVE_EVENTS[e.event]?.cls ?? ""}`}>

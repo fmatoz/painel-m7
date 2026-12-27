@@ -31,3 +31,11 @@ test("dias diferentes, vendas e eventos sem lead não são agrupados", () => {
   ];
   assert.equal(livePerPerson(rows).length, 6);
 });
+
+test("a mesma pessoa em duas ofertas aparece uma vez em cada", () => {
+  const rows = ["corte", "tinta", "tinta"].map((offer_id, i) => ({
+    ...ev("page_view", "A", `2026-12-27 09:0${i}:00`),
+    offer_id,
+  }));
+  assert.deepEqual(livePerPerson(rows).map((e) => [e.offer_id, e.times]), [["corte", 1], ["tinta", 2]]);
+});
