@@ -764,6 +764,29 @@ function Utm7() {
   const data = query.data,
     m = data?.totals,
     hasMeta = data?.quality.metaConnected ?? false;
+  // Resumo do dia no topo: sempre hoje, mesmo com outro período ou campanha filtrada.
+  const day = today();
+  const dayParams = { ...params, since: day, until: day, campaign_id: "", adset_id: "" };
+  const dayQuery = useQuery({
+    queryKey: ["utm7", user?.id, dayParams],
+    enabled: Boolean(session && allowed && connectionId),
+    queryFn: async () =>
+      normalizeDashboard(
+        await utm7Api<DashboardData>({ action: "dashboard", ...dayParams }),
+      ) as DashboardData,
+    refetchInterval: 60000,
+    retry: 1,
+  });
+  const dayTotals = dayQuery.data?.totals;
+  const dayHasMeta = dayQuery.data?.quality.metaConnected ?? false;
+  const dayMissing = (dayQuery.data?.accounts ?? [])
+    .filter((a) => !a.synced_at)
+    .map((a) => a.name);
+  const daySpendNote = !dayHasMeta
+    ? "Aguardando os gastos de hoje da Meta"
+    : dayMissing.length
+      ? `Parcial: falta o gasto de ${dayMissing.join(", ")}`
+      : "";
   const missingAccounts = (data?.accounts ?? []).filter((a) => !a.synced_at).map((a) => a.name);
   const pickAccountHint = "Escolha uma conta para pausar, ativar ou mudar orçamento.";
   const available = data?.account?.available ?? null;
@@ -864,6 +887,33 @@ function Utm7() {
     syncAttempts.current.set(key, now);
     void sync(true);
   }, [data?.updatedAt, connectionId, since, until, syncing, validDates, query.isSuccess]);
+  // Com outro período na tela, a sincronização acima não atualiza os gastos de hoje.
+  const daySyncAt = useRef(new Map<string, number>());
+  useEffect(() => {
+    const d = dayQuery.data;
+    if (!d || !connectionId || (since === day && until === day)) return;
+    const now = Date.now();
+    const stale = d.accounts
+      ? staleAccounts(d.accounts, now).map((a) => a.id)
+      : allAccounts || now - Date.parse(d.quality.metaSyncedAt ?? "1970-01-01") < 600000
+        ? []
+        : [connectionId];
+    const key = `${connectionId}:${day}`;
+    if (!stale.length || now - (daySyncAt.current.get(key) || 0) < 600000) return;
+    daySyncAt.current.set(key, now);
+    void (async () => {
+      let updated = false;
+      for (const id of stale) {
+        try {
+          await utm7Api({ action: "sync_meta", ...dayParams, connection_id: id });
+          updated = true;
+        } catch {
+          // Silencioso: o resumo mostra que o gasto está pendente ou o horário da última leitura.
+        }
+      }
+      if (updated) await dayQuery.refetch();
+    })();
+  }, [dayQuery.dataUpdatedAt, connectionId, since, until, day]);
   const setRange = (key: string) => {
     setPreset(key);
     const end = today();
@@ -1262,6 +1312,43 @@ function Utm7() {
                   {hideBalance ? <Eye size={14} /> : <EyeOff size={14} />}
                 </button>
               </span>
+            )}
+            {dayTotals && (
+              <div className="u-day-chip" role="group" aria-label="Resumo de hoje">
+                <em>Hoje</em>
+                <span
+                  title={
+                    daySpendNote ||
+                    `Meta Ads com imposto · atualizado às ${new Date(
+                      dayQuery.data!.quality.metaSyncedAt!,
+                    ).toLocaleTimeString("pt-BR", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      timeZone: "America/Sao_Paulo",
+                    })}`
+                  }
+                >
+                  Gasto{" "}
+                  <strong>
+                    {dayHasMeta ? money(dayTotals.spend) : "—"}
+                    {dayMissing.length > 0 && dayHasMeta && "*"}
+                  </strong>
+                </span>
+                <span
+                  title={`Líquido, após taxas e reembolsos · ${integer(dayTotals.purchases)} ${dayTotals.purchases === 1 ? "venda" : "vendas"} · bruto ${money(dayTotals.revenue)}`}
+                >
+                  Vendas <strong>{money(dayTotals.netRevenue)}</strong>
+                </span>
+                <span
+                  title={daySpendNote || "Vendas líquidas menos gasto com imposto e custo da oferta"}
+                >
+                  Lucro{" "}
+                  <strong className={!dayHasMeta ? "" : dayTotals.profit < 0 ? "neg" : "pos"}>
+                    {dayHasMeta ? money(dayTotals.profit) : "—"}
+                    {dayMissing.length > 0 && dayHasMeta && "*"}
+                  </strong>
+                </span>
+              </div>
             )}
             <div className="u-date-filter">
               <select
