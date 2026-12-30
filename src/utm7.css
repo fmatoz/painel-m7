@@ -2869,6 +2869,8 @@ body:has(.utm7-app[data-u-theme="dark"]) [data-sonner-toast][data-type="error"] 
 .u-live-when{font-variant-numeric:tabular-nums;color:var(--u-muted)}
 .u-live-tag{display:inline-block;padding:2px 9px;border-radius:6px;font-weight:600;font-size:12px;background:var(--u-surface);color:var(--u-ink)}
 .u-live-tag.ic,.u-live-chip.ic.on{color:var(--u-blue)}
+.u-live-tag.ic.app{background:var(--u-blue);color:#0b1020}
+.utm7-app[data-u-theme="light"] .u-live-tag.ic.app{color:#fff}
 .u-live-tag.pix,.u-live-chip.pix.on{color:#f5c26b}
 .u-live-tag.sale,.u-live-chip.sale.on{color:var(--u-positive)}
 .u-live-tag.wa,.u-live-chip.wa.on{color:#2dd4bf}

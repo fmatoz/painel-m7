@@ -133,6 +133,8 @@ export type DashboardData = {
     placement: string;
     lead: string;
     value?: number;
+    /** Só em initiate_checkout: qual checkout abriu, ex.: "PDF R$ 37" ou "App R$ 67". */
+    checkout?: string;
     /** Só em page_view: tempo com a página visível (s), rolagem máxima (%) e se chegou na oferta. */
     stay?: { seconds: number; scroll: number; offer: boolean };
   }[];

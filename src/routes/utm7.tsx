@@ -3512,9 +3512,10 @@ const clarityLink = (lead: string) =>
   `https://clarity.microsoft.com/projects/view/${CLARITY_PROJECT}/impressions?date=Last%2030%20days&CustomUserId=is%3B${encodeURIComponent(lead)}`;
 
 // Larguras das colunas do Ao vivo (px): ajustáveis arrastando a borda do cabeçalho, salvas no navegador.
-const LIVE_COLS_KEY = "utm7:live-cols:v2";
+const LIVE_COLS_KEY = "utm7:live-cols:v3";
+const LIVE_COLS_KEY_V2 = "utm7:live-cols:v2"; // coluna Evento estreita, antes de mostrar o checkout
 const LIVE_COLS_KEY_V1 = "utm7:live-cols:v1"; // sem a coluna Oferta
-const LIVE_COLS = [140, 118, 112, 84, 56, 62, 200, 230, 190, 78, 36];
+const LIVE_COLS = [140, 118, 190, 84, 56, 62, 200, 230, 190, 78, 36];
 const LIVE_COL_MIN = 36;
 
 // Uma cor por oferta, na ordem do cadastro. Sem laranja/amarelo, azul ou verde: são as cores de Pix, checkout e venda.
@@ -3528,13 +3529,17 @@ function LiveFeed({ events, offers }: { events: LiveEvent[]; offers: { id: strin
       : ({ "--offer-color": OFFER_COLORS[i % OFFER_COLORS.length] } as React.CSSProperties);
   };
   const [widths, setWidths] = useState<number[]>(() => {
+    const wideEvent = (w: number, i: number) => (i === 2 ? Math.max(w, LIVE_COLS[2]) : w);
     try {
       const saved = JSON.parse(localStorage.getItem(LIVE_COLS_KEY) || "null");
       if (Array.isArray(saved) && saved.length === LIVE_COLS.length && saved.every((n) => Number(n) >= LIVE_COL_MIN))
         return saved.map(Number);
+      const v2 = JSON.parse(localStorage.getItem(LIVE_COLS_KEY_V2) || "null");
+      if (Array.isArray(v2) && v2.length === LIVE_COLS.length && v2.every((n) => Number(n) >= LIVE_COL_MIN))
+        return v2.map(Number).map(wideEvent);
       const old = JSON.parse(localStorage.getItem(LIVE_COLS_KEY_V1) || "null");
       if (Array.isArray(old) && old.length === LIVE_COLS.length - 1 && old.every((n) => Number(n) >= LIVE_COL_MIN))
-        return [LIVE_COLS[0], ...old.map(Number)];
+        return [LIVE_COLS[0], ...old.map(Number)].map(wideEvent);
     } catch {}
     return LIVE_COLS;
   });
@@ -3563,6 +3568,7 @@ function LiveFeed({ events, offers }: { events: LiveEvent[]; offers: { id: strin
     setWidths(LIVE_COLS);
     try {
       localStorage.removeItem(LIVE_COLS_KEY);
+      localStorage.removeItem(LIVE_COLS_KEY_V2);
       localStorage.removeItem(LIVE_COLS_KEY_V1);
     } catch {}
   };
@@ -3645,8 +3651,11 @@ function LiveFeed({ events, offers }: { events: LiveEvent[]; offers: { id: strin
                   <td className="u-live-offer-name" title={e.offer}>{e.offer || "—"}</td>
                   <td className="u-live-when">{when(e.timestamp)}</td>
                   <td>
-                    <span className={`u-live-tag ${LIVE_EVENTS[e.event]?.cls ?? ""}`}>
-                      {LIVE_EVENTS[e.event]?.label ?? e.event}
+                    <span
+                      className={`u-live-tag ${LIVE_EVENTS[e.event]?.cls ?? ""} ${e.checkout?.includes("App") ? "app" : ""}`}
+                      title={e.checkout ? `Entrou no checkout: ${e.checkout}` : undefined}
+                    >
+                      {e.checkout ? `Checkout · ${e.checkout}` : (LIVE_EVENTS[e.event]?.label ?? e.event)}
                       {e.value ? ` · ${money(e.value)}` : ""}
                     </span>
                     {e.times > 1 && (

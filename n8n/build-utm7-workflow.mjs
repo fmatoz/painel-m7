@@ -205,10 +205,10 @@ const upsells = code(
 const hybrid = code(
   "hybrid",
   "Marcar página híbrida",
-  ["sheetRows", "markHybridPage", "addWhatsappClicks"].map(pick).join("\n") +
+  ["sheetRows", "markHybridPage", "addWhatsappClicks", "labelCheckouts"].map(pick).join("\n") +
     `\nconst out=$input.first().json;
 const sheet=$('Ler tracking e vendas').first().json;
-if(out.response?.ok&&out.response.data?.live)out.response.data=addWhatsappClicks(sheet,markHybridPage(sheet,out.response.data),${request});
+if(out.response?.ok&&out.response.data?.live)out.response.data=labelCheckouts(sheet,addWhatsappClicks(sheet,markHybridPage(sheet,out.response.data),${request}));
 return [{json:out}];`,
 );
 

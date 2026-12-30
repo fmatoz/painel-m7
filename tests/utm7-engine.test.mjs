@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addWhatsappClicks, buildDashboard, markHybridPage, mergeUpsells, number, dateKey, META_TAX_FACTOR } from "../src/lib/utm7-engine.mjs";
+import { livePerPerson } from "../src/lib/utm7-live.mjs";
+import { addWhatsappClicks, buildDashboard, labelCheckouts, markHybridPage, mergeUpsells, number, dateKey, META_TAX_FACTOR } from "../src/lib/utm7-engine.mjs";
 const taxed = (n) => n * META_TAX_FACTOR;
 const cid = "120255050101070580",
   sid = "120255050101080580",
@@ -670,4 +671,27 @@ test("clique na oferta do WhatsApp entra no Ao vivo com o lead da primeira compr
   assert.deepEqual(out.totals, data.totals);
   assert.equal(addWhatsappClicks(sheet, data, { ...req, campaign_id: "1" }), data);
   assert.equal(addWhatsappClicks(sheet, data, { ...req, offer_id: "outra" }), data);
+});
+
+test("Ao vivo mostra em qual checkout a pessoa entrou", () => {
+  const T = ["event", "event_id", "offer_name", "offer_value", "timestamp"];
+  const at = (n) => `2026-12-30 09:0${n}:00`;
+  const sheet = { valueRanges: [{ range: "tracking!A1:T9", values: [T,
+    ["initiate_checkout", "initiate_checkout_a-pdf", "Corte Mapeado", "37", at(1)],
+    ["", "initiate_checkout_b-app", "Corte Mapeado App", "67", at(2)],
+    ["initiate_checkout", "initiate_checkout_c", "Guias de Cor", "19,9", at(3)],
+    ["initiate_checkout", "initiate_checkout_d", "Outra oferta", "27", at(4)],
+    ["page_view", "page_view_e", "Corte Mapeado", "37", at(5)],
+  ] }] };
+  const e = (n, event, offer, lead) => ({ event, timestamp: at(n), offer, offer_id: "c", lead });
+  const data = { totals: { checkouts: 4 }, live: [
+    e(5, "page_view", "CM", "A"), e(4, "initiate_checkout", "Outra oferta", "C"),
+    e(3, "initiate_checkout", "Já é cliente · Guias de Cor", "B"),
+    e(2, "initiate_checkout", "CM", "A"), e(1, "initiate_checkout", "CM", "A"),
+  ] };
+  const out = labelCheckouts(sheet, data);
+  assert.deepEqual(out.live.map((x) => x.checkout), [undefined, "R$ 27", "Guias R$ 19,90", "App R$ 67", "PDF R$ 37"]);
+  assert.deepEqual(out.totals, data.totals);
+  const mine = livePerPerson(out.live).filter((x) => x.lead === "A" && x.event === "initiate_checkout");
+  assert.deepEqual(mine.map((x) => [x.checkout, x.times]), [["App R$ 67 + PDF R$ 37", 2]]);
 });

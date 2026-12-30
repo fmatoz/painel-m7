@@ -14,10 +14,11 @@ export function livePerPerson(events) {
     if (!key) continue;
     const g = groups.get(key);
     if (!g) {
-      groups.set(key, { first: e, times: 1, stay: e.stay });
+      groups.set(key, { first: e, times: 1, stay: e.stay, checkouts: [e.checkout] });
       continue;
     }
     g.times++;
+    g.checkouts.push(e.checkout);
     if (String(e.timestamp) < String(g.first.timestamp)) g.first = e;
     if (e.stay)
       g.stay = {
@@ -31,6 +32,8 @@ export function livePerPerson(events) {
     if (!key) return [{ ...e, times: 1 }];
     const g = groups.get(key);
     if (g.first !== e) return [];
-    return [{ ...e, times: g.times, ...(g.stay ? { stay: g.stay } : {}) }];
+    // Quem abriu mais de um checkout conta uma vez e mostra os dois.
+    const checkout = [...new Set(g.checkouts.filter(Boolean))].sort().join(" + ");
+    return [{ ...e, times: g.times, ...(checkout ? { checkout } : {}), ...(g.stay ? { stay: g.stay } : {}) }];
   });
 }

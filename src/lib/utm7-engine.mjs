@@ -850,6 +850,35 @@ export function markHybridPage(sheet, data) {
 }
 
 /**
+ * Diz em qual checkout a pessoa entrou ("PDF R$ 37", "App R$ 67"), pelo nome e preço que a página
+ * registra no clique. Só muda o texto do Ao vivo. Roda depois de addWhatsappClicks.
+ */
+export function labelCheckouts(sheet, data) {
+  const names = { "corte mapeado": "PDF", "corte mapeado app": "App", "guias de cor": "Guias", "tinta mapeada": "Tinta" };
+  const range = (sheet?.valueRanges ?? []).find((r) => /^'?tracking'?!/.test(r.range));
+  const labels = new Map();
+  for (const r of sheetRows(range)) {
+    if (!/^initiate_checkout(_|$)/.test(r.event || r.event_id || "")) continue;
+    const price = Number(String(r.offer_value ?? "").replace(",", "."));
+    const text = [
+      names[String(r.offer_name ?? "").trim().toLowerCase()],
+      price > 0 && `R$ ${Number.isInteger(price) ? price : price.toFixed(2).replace(".", ",")}`,
+    ]
+      .filter(Boolean)
+      .join(" ");
+    if (text) labels.set(`${String(r.timestamp || r.data || "")}|${r.offer_name === "Guias de Cor"}`, text);
+  }
+  return {
+    ...data,
+    live: (data.live ?? []).map((e) => {
+      const text =
+        e.event === "initiate_checkout" && labels.get(`${e.timestamp}|${/Guias de Cor$/.test(e.offer ?? "")}`);
+      return text ? { ...e, checkout: text } : e;
+    }),
+  };
+}
+
+/**
  * Oferta dos Guias de Cor na resposta do WhatsApp (quem já comprou o Corte Mapeado): põe no Ao vivo
  * o clique no link, o checkout e troca o rótulo da venda. Não entra em totais nem em campanhas.
  * O link leva ?c=<código do payment_id>; com ele, o clique mostra o mesmo lead da primeira compra.
