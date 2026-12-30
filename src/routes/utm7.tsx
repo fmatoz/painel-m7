@@ -3495,6 +3495,7 @@ const LIVE_EVENTS = {
   initiate_checkout: { label: "Checkout (IC)", cls: "ic" },
   pix_gerado: { label: "Pix gerado", cls: "pix" },
   purchase: { label: "Venda", cls: "sale" },
+  whatsapp_click: { label: "Clique WhatsApp", cls: "wa" },
 } as const;
 type LiveEvent = NonNullable<DashboardData["live"]>[number];
 // Projeto do Clarity da página de vendas: cada sessão é identificada com o código de lead.

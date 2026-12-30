@@ -201,13 +201,14 @@ const upsells = code(
     `\nreturn [{json:mergeUpsells($input.first().json,${ref(db)}.response.data?.offers)}];`,
 );
 
-// Diferencia, no nome mostrado, o que veio da página híbrida (PDF + aplicativo).
+// Só o que aparece no Ao vivo: marca a página híbrida e põe os cliques da oferta do WhatsApp.
 const hybrid = code(
   "hybrid",
   "Marcar página híbrida",
-  ["sheetRows", "markHybridPage"].map(pick).join("\n") +
+  ["sheetRows", "markHybridPage", "addWhatsappClicks"].map(pick).join("\n") +
     `\nconst out=$input.first().json;
-if(out.response?.ok&&out.response.data?.live)out.response.data=markHybridPage($('Ler tracking e vendas').first().json,out.response.data);
+const sheet=$('Ler tracking e vendas').first().json;
+if(out.response?.ok&&out.response.data?.live)out.response.data=addWhatsappClicks(sheet,markHybridPage(sheet,out.response.data),${request});
 return [{json:out}];`,
 );
 

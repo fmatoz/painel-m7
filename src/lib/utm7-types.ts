@@ -119,7 +119,8 @@ export type DashboardData = {
   campaignIds: string[];
   live?: {
     timestamp: string;
-    event: "page_view" | "initiate_checkout" | "pix_gerado" | "purchase";
+    /** whatsapp_click: cliente abriu o link da oferta enviada no WhatsApp; fica fora dos totais. */
+    event: "page_view" | "initiate_checkout" | "pix_gerado" | "purchase" | "whatsapp_click";
     campaign_id: string;
     adset_id: string;
     ad_id: string;

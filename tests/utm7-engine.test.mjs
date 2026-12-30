@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildDashboard, markHybridPage, mergeUpsells, number, dateKey, META_TAX_FACTOR } from "../src/lib/utm7-engine.mjs";
+import { addWhatsappClicks, buildDashboard, markHybridPage, mergeUpsells, number, dateKey, META_TAX_FACTOR } from "../src/lib/utm7-engine.mjs";
 const taxed = (n) => n * META_TAX_FACTOR;
 const cid = "120255050101070580",
   sid = "120255050101080580",
@@ -621,4 +621,53 @@ test("página híbrida aparece no nome da oferta sem mudar os totais", () => {
   assert.equal(out.live[1].offer_id, "x");
   assert.equal(out.recentSales[0].offer, "Híbrida · CM");
   assert.deepEqual(out.totals, data.totals);
+});
+
+test("clique na oferta do WhatsApp entra no Ao vivo com o lead da primeira compra", () => {
+  const T = ["event", "event_id", "click_id", "utm_source", "utm_content", "offer_name", "page_url", "user_agent", "timestamp"];
+  const V = ["event", "payment_id", "click_id", "utm_source", "product_title", "timestamp"];
+  const gc = (event, vid, click, content, at, ua = "x") => [event, `${event}_p__vid_${vid}`, click, "whatsapp", content, "Guias de Cor", "https://x/tintamapeada", ua, at];
+  const code = (id) => {
+    let h = 2166136261;
+    for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    return (h >>> 0).toString(36).toUpperCase().padStart(6, "0").slice(-6);
+  };
+  const sheet = {
+    valueRanges: [
+      { range: "tracking!A1:T9", values: [T,
+        ["page_view", "page_view_a__vid_navegador1", "clique1", "ig", "", "Corte Mapeado", "https://x/", "x", "2026-12-30 08:00:00"],
+        gc("page_view", "navegador2", "g1", `cli_${code("pay1")}`, "2026-12-30 09:00:00"),
+        gc("initiate_checkout", "navegador2", "g1", `cli_${code("pay1")}`, "2026-12-30 09:01:00"),
+        gc("page_view", "navegador3", "g2", "", "2026-12-30 09:30:00"),
+        gc("page_view", "navegador4", "g3", "", "2026-12-29 09:30:00"),
+        gc("page_view", "navegador5", "g4", "", "2026-12-30 09:40:00", "x [bot:meta-ip]"),
+        gc("diagnostico_page_view", "navegador6", "g5", "", "2026-12-30 09:50:00"),
+      ] },
+      { range: "vendas!A1:AI9", values: [V,
+        ["purchase", "pay1", "clique1", "ig", "Corte Mapeado", "2026-12-30 08:10:00"],
+        ["purchase", "pay2", "g1", "whatsapp", "Guias de Cor", "2026-12-30 09:02:00"],
+      ] },
+    ],
+  };
+  const data = {
+    totals: { purchases: 2 },
+    offers: [{ id: "c", name: "Corte Mapeado" }],
+    live: [
+      { event: "purchase", timestamp: "2026-12-30 09:02:00", offer: "Corte Mapeado", offer_id: "c", lead: "ZZZ", value: 19.9 },
+      { event: "purchase", timestamp: "2026-12-30 08:10:00", offer: "Corte Mapeado", offer_id: "c", lead: code("navegador1") },
+    ],
+  };
+  const req = { since: "2026-12-30", until: "2026-12-30" };
+  const out = addWhatsappClicks(sheet, data, req);
+  assert.deepEqual(out.live.map((e) => [e.event, e.lead, e.offer]), [
+    ["whatsapp_click", code("navegador3"), "Já é cliente · Guias de Cor"],
+    ["purchase", code("navegador1"), "Já é cliente · Guias de Cor"],
+    ["initiate_checkout", code("navegador1"), "Já é cliente · Guias de Cor"],
+    ["whatsapp_click", code("navegador1"), "Já é cliente · Guias de Cor"],
+    ["purchase", code("navegador1"), "Corte Mapeado"],
+  ]);
+  assert.equal(out.live[1].value, 19.9);
+  assert.deepEqual(out.totals, data.totals);
+  assert.equal(addWhatsappClicks(sheet, data, { ...req, campaign_id: "1" }), data);
+  assert.equal(addWhatsappClicks(sheet, data, { ...req, offer_id: "outra" }), data);
 });

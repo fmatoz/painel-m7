@@ -1,12 +1,12 @@
 /**
- * Ao vivo por pessoa: cada lead aparece uma vez por dia e oferta em page view e em checkout (IC),
+ * Ao vivo por pessoa: cada lead aparece uma vez por dia e oferta em page view, checkout (IC) e clique no WhatsApp,
  * a mesma regra dos totais. Fica a primeira entrada, com quantas vezes repetiu e o maior
  * tempo/rolagem entre as visitas. Pix e vendas não são agrupados: cada pagamento conta.
  */
 export function livePerPerson(events) {
   const groups = new Map();
   const keyOf = (e) =>
-    e.lead && (e.event === "page_view" || e.event === "initiate_checkout")
+    e.lead && ["page_view", "initiate_checkout", "whatsapp_click"].includes(e.event)
       ? `${e.event}|${e.offer_id ?? ""}|${e.lead}|${String(e.timestamp).slice(0, 10)}`
       : null;
   for (const e of events) {

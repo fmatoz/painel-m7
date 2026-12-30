@@ -848,3 +848,66 @@ export function markHybridPage(sheet, data) {
     recentSales: (data.recentSales ?? []).map(mark("purchase")),
   };
 }
+
+/**
+ * Oferta dos Guias de Cor na resposta do WhatsApp (quem já comprou o Corte Mapeado): põe no Ao vivo
+ * o clique no link, o checkout e troca o rótulo da venda. Não entra em totais nem em campanhas.
+ * O link leva ?c=<código do payment_id>; com ele, o clique mostra o mesmo lead da primeira compra.
+ * Roda no mesmo nó de markHybridPage, com a planilha original.
+ */
+export function addWhatsappClicks(sheet, data, request) {
+  const main = (data.offers ?? []).find((o) =>
+    [o.name, ...(o.tracking_names ?? [])].some((n) => /^corte mapeado( - 36 cortes.*)?$/i.test(String(n).trim())),
+  );
+  if (request.campaign_id || request.adset_id || (request.offer_id && request.offer_id !== main?.id)) return data;
+  const ranges = sheet?.valueRanges ?? [];
+  const rows = (name) => sheetRows(ranges.find((r) => r.range.replace(/'/g, "").startsWith(name + "!")));
+  // Mesmo código de 6 letras do Ao vivo (leadCode em buildDashboard).
+  const code = (id) => {
+    let h = 2166136261;
+    for (const c of String(id)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    return (h >>> 0).toString(36).toUpperCase().padStart(6, "0").slice(-6);
+  };
+  const browserOf = (r) => String(r.event_id).match(/__vid_([A-Za-z0-9_-]{8,100})$/)?.[1];
+  const tracking = rows("tracking");
+  const sales = rows("vendas");
+  const guide = (r) => /^guias de cor$/i.test(String(r.offer_name || r.product_title || "").trim());
+  const visits = tracking.filter(
+    (r) => guide(r) && r.utm_source === "whatsapp" && !/tracking_test=1/.test(r.page_url) && !/\[bot:/.test(r.user_agent),
+  );
+  const tokens = new Set(visits.map((r) => String(r.utm_content).match(/^cli_([0-9A-Z]{6})$/)?.[1]).filter(Boolean));
+  const clickOf = new Map(); // código do link -> click_id da compra do Corte Mapeado
+  if (tokens.size)
+    for (const r of sales)
+      if (r.event === "purchase" && !guide(r) && r.click_id && tokens.has(code(r.payment_id)))
+        clickOf.set(code(r.payment_id), r.click_id);
+  const wanted = new Set(clickOf.values());
+  const browserByClick = new Map();
+  for (const r of tracking) if (wanted.has(r.click_id) && browserOf(r)) browserByClick.set(r.click_id, browserOf(r));
+  const leadByVisit = new Map();
+  const base = {
+    campaign_id: "", adset_id: "", ad_id: "", adset: "", ad: "",
+    campaign: "WhatsApp · oferta de R$ 19,90",
+    offer_id: main?.id,
+    offer: "Já é cliente · Guias de Cor",
+    placement: "WhatsApp",
+  };
+  const added = [];
+  for (const r of visits) {
+    const click = clickOf.get(String(r.utm_content).slice(4));
+    const lead = code((click && (browserByClick.get(click) || click)) || browserOf(r) || r.click_id);
+    leadByVisit.set(r.click_id, lead);
+    const event = { page_view: "whatsapp_click", initiate_checkout: "initiate_checkout" }[r.event];
+    const date = String(r.timestamp).slice(0, 10);
+    if (event && date >= request.since && date <= request.until)
+      added.push({ ...base, timestamp: String(r.timestamp), event, lead });
+  }
+  const guideSales = new Map(
+    sales.filter((r) => guide(r) && r.utm_source === "whatsapp").map((r) => [`${r.event}|${r.timestamp}`, r]),
+  );
+  const live = (data.live ?? []).map((e) => {
+    const r = guideSales.get(`${e.event}|${e.timestamp}`);
+    return r ? { ...e, ...base, lead: leadByVisit.get(r.click_id) ?? e.lead } : e;
+  });
+  return { ...data, live: [...live, ...added].sort((x, y) => y.timestamp.localeCompare(x.timestamp)) };
+}

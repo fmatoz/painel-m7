@@ -2871,6 +2871,8 @@ body:has(.utm7-app[data-u-theme="dark"]) [data-sonner-toast][data-type="error"] 
 .u-live-tag.ic,.u-live-chip.ic.on{color:var(--u-blue)}
 .u-live-tag.pix,.u-live-chip.pix.on{color:#f5c26b}
 .u-live-tag.sale,.u-live-chip.sale.on{color:var(--u-positive)}
+.u-live-tag.wa,.u-live-chip.wa.on{color:#2dd4bf}
+.utm7-app[data-u-theme="light"] :is(.u-live-tag.wa,.u-live-chip.wa.on){color:#0f766e}
 .u-live-tag.sale{background:color-mix(in srgb,var(--u-positive) 15%,transparent)}
 .u-live-lead{font-family:ui-monospace,Consolas,monospace;font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;cursor:pointer;color:hsl(var(--lead-hue,270) 75% 72%);background:hsl(var(--lead-hue,270) 60% 50% / .16);border:1px solid hsl(var(--lead-hue,270) 60% 55% / .45)}
 .utm7-app[data-u-theme="light"] .u-live-lead{color:hsl(var(--lead-hue,270) 70% 32%)}
