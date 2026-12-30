@@ -2878,7 +2878,14 @@ body:has(.utm7-app[data-u-theme="dark"]) [data-sonner-toast][data-type="error"] 
 .u-live-tag.sale{background:color-mix(in srgb,var(--u-positive) 15%,transparent)}
 .u-live-lead{font-family:ui-monospace,Consolas,monospace;font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;cursor:pointer;color:hsl(var(--lead-hue,270) 75% 72%);background:hsl(var(--lead-hue,270) 60% 50% / .16);border:1px solid hsl(var(--lead-hue,270) 60% 55% / .45)}
 .utm7-app[data-u-theme="light"] .u-live-lead{color:hsl(var(--lead-hue,270) 70% 32%)}
+.u-live-lead.named{font-family:inherit;font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
 .u-live-chip.lead{color:var(--u-accent)}
+.u-live-cols{position:relative;margin-left:auto}
+.u-live-cols-menu{position:absolute;z-index:20;top:calc(100% + 6px);right:0;display:grid;gap:2px;min-width:200px;padding:8px;border:1px solid var(--u-line);border-radius:12px;background:var(--u-card);box-shadow:0 12px 32px rgb(0 0 0 / .35)}
+.u-live-cols-menu label{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:8px;font-size:13px;color:var(--u-ink);cursor:pointer}
+.u-live-cols-menu label:hover{background:var(--u-surface)}
+.u-live-cols-menu input{accent-color:var(--u-accent)}
+.u-live-cols-menu .u-text-button{justify-self:start;margin:4px 8px 2px}
 
 .u-live-rec{color:var(--u-accent);font-weight:600;font-size:12px;text-decoration:none;white-space:nowrap}
 .u-live-rec:hover{text-decoration:underline}

@@ -3511,12 +3511,55 @@ const leadStyle = (lead: string) =>
 const clarityLink = (lead: string) =>
   `https://clarity.microsoft.com/projects/view/${CLARITY_PROJECT}/impressions?date=Last%2030%20days&CustomUserId=is%3B${encodeURIComponent(lead)}`;
 
-// Larguras das colunas do Ao vivo (px): ajustáveis arrastando a borda do cabeçalho, salvas no navegador.
-const LIVE_COLS_KEY = "utm7:live-cols:v3";
-const LIVE_COLS_KEY_V2 = "utm7:live-cols:v2"; // coluna Evento estreita, antes de mostrar o checkout
-const LIVE_COLS_KEY_V1 = "utm7:live-cols:v1"; // sem a coluna Oferta
-const LIVE_COLS = [140, 118, 190, 84, 56, 62, 200, 230, 190, 78, 36];
+// Colunas do Ao vivo: largura (px) ajustável no cabeçalho e quais aparecem, salvas no navegador.
+const LIVE_COLS = [
+  { key: "offer", label: "Oferta", width: 140 },
+  { key: "when", label: "Quando", width: 118 },
+  { key: "event", label: "Evento", width: 190 },
+  { key: "lead", label: "Lead", width: 110, help: "Primeiro nome de quem gerou Pix ou comprou; antes disso, um código" },
+  { key: "time", label: "Tempo", width: 56, help: "Tempo com a página visível na tela (não conta app em segundo plano)" },
+  { key: "scroll", label: "Rolou", width: 62, help: "Até onde rolou a página" },
+  { key: "campaign", label: "Campanha", width: 200 },
+  { key: "adset", label: "Conjunto", width: 230 },
+  { key: "ad", label: "Criativo", width: 190 },
+  { key: "placement", label: "Posic.", width: 78, help: "Posicionamento" },
+  { key: "recording", label: "Gravação", width: 36 },
+];
 const LIVE_COL_MIN = 36;
+const LIVE_COLS_KEY = "utm7:live-cols:v4";
+type LiveCols = { widths: Record<string, number>; hidden: string[] };
+const LIVE_COLS_DEFAULT: LiveCols = {
+  widths: Object.fromEntries(LIVE_COLS.map((c) => [c.key, c.width])),
+  hidden: [],
+};
+function loadLiveCols(): LiveCols {
+  const read = (key: string) => {
+    try {
+      return JSON.parse(localStorage.getItem(key) || "null");
+    } catch {
+      return null;
+    }
+  };
+  const saved = read(LIVE_COLS_KEY);
+  // Versões antigas guardavam só uma lista de larguras (v1 sem Oferta; v1 e v2 com Evento estreito; Lead sem nome).
+  const v1 = read("utm7:live-cols:v1");
+  const old = [
+    read("utm7:live-cols:v3"),
+    read("utm7:live-cols:v2"),
+    Array.isArray(v1) ? [LIVE_COLS[0].width, ...v1] : null,
+  ].find((w) => Array.isArray(w) && w.length === LIVE_COLS.length);
+  const widths = Object.fromEntries(
+    LIVE_COLS.map((c, i) => {
+      const w = Number(saved?.widths?.[c.key] ?? old?.[i]);
+      if (!(w >= LIVE_COL_MIN)) return [c.key, c.width];
+      return [c.key, !saved && (c.key === "event" || c.key === "lead") ? Math.max(w, c.width) : w];
+    }),
+  );
+  const hidden = LIVE_COLS.map((c) => c.key).filter(
+    (k) => Array.isArray(saved?.hidden) && saved.hidden.includes(k),
+  );
+  return { widths, hidden: hidden.length < LIVE_COLS.length ? hidden : [] };
+}
 
 // Uma cor por oferta, na ordem do cadastro. Sem laranja/amarelo, azul ou verde: são as cores de Pix, checkout e venda.
 const OFFER_COLORS = ["#a78bfa", "#f472b6", "#22d3ee", "#f87171", "#cbd5e1", "#d946ef", "#c08a76"];
@@ -3528,60 +3571,57 @@ function LiveFeed({ events, offers }: { events: LiveEvent[]; offers: { id: strin
       ? undefined
       : ({ "--offer-color": OFFER_COLORS[i % OFFER_COLORS.length] } as React.CSSProperties);
   };
-  const [widths, setWidths] = useState<number[]>(() => {
-    const wideEvent = (w: number, i: number) => (i === 2 ? Math.max(w, LIVE_COLS[2]) : w);
+  const [cols, setCols] = useState<LiveCols>(loadLiveCols);
+  const saveCols = (next: LiveCols) => {
+    setCols(next);
     try {
-      const saved = JSON.parse(localStorage.getItem(LIVE_COLS_KEY) || "null");
-      if (Array.isArray(saved) && saved.length === LIVE_COLS.length && saved.every((n) => Number(n) >= LIVE_COL_MIN))
-        return saved.map(Number);
-      const v2 = JSON.parse(localStorage.getItem(LIVE_COLS_KEY_V2) || "null");
-      if (Array.isArray(v2) && v2.length === LIVE_COLS.length && v2.every((n) => Number(n) >= LIVE_COL_MIN))
-        return v2.map(Number).map(wideEvent);
-      const old = JSON.parse(localStorage.getItem(LIVE_COLS_KEY_V1) || "null");
-      if (Array.isArray(old) && old.length === LIVE_COLS.length - 1 && old.every((n) => Number(n) >= LIVE_COL_MIN))
-        return [LIVE_COLS[0], ...old.map(Number)].map(wideEvent);
+      localStorage.setItem(LIVE_COLS_KEY, JSON.stringify(next));
     } catch {}
-    return LIVE_COLS;
-  });
-  const startResize = (i: number, ev: React.PointerEvent) => {
+  };
+  const visible = LIVE_COLS.filter((c) => !cols.hidden.includes(c.key));
+  const shows = (key: string) => !cols.hidden.includes(key);
+  const toggleCol = (key: string) =>
+    saveCols({
+      ...cols,
+      hidden: cols.hidden.includes(key) ? cols.hidden.filter((k) => k !== key) : [...cols.hidden, key],
+    });
+  const [colsOpen, setColsOpen] = useState(false);
+  const colsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!colsOpen) return;
+    const outside = (e: PointerEvent) => {
+      if (!colsRef.current?.contains(e.target as Node)) setColsOpen(false);
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setColsOpen(false);
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [colsOpen]);
+  const startResize = (key: string, ev: React.PointerEvent) => {
     ev.preventDefault();
     const x0 = ev.clientX,
-      w0 = widths[i];
-    let last = widths;
+      w0 = cols.widths[key];
+    let last = cols;
     const move = (e: PointerEvent) => {
-      last = widths.map((w, j) => (j === i ? Math.max(LIVE_COL_MIN, Math.round(w0 + e.clientX - x0)) : w));
-      setWidths(last);
+      const width = Math.max(LIVE_COL_MIN, Math.round(w0 + e.clientX - x0));
+      last = { ...cols, widths: { ...cols.widths, [key]: width } };
+      setCols(last);
     };
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       document.body.style.cursor = "";
-      try {
-        localStorage.setItem(LIVE_COLS_KEY, JSON.stringify(last));
-      } catch {}
+      saveCols(last);
     };
     document.body.style.cursor = "col-resize";
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
   };
-  const resetWidths = () => {
-    setWidths(LIVE_COLS);
-    try {
-      localStorage.removeItem(LIVE_COLS_KEY);
-      localStorage.removeItem(LIVE_COLS_KEY_V2);
-      localStorage.removeItem(LIVE_COLS_KEY_V1);
-    } catch {}
-  };
-  const grip = (i: number) => (
-    <span
-      className="u-live-grip"
-      role="separator"
-      aria-orientation="vertical"
-      title="Arraste para ajustar a largura · duplo clique volta ao padrão"
-      onPointerDown={(e) => startResize(i, e)}
-      onDoubleClick={resetWidths}
-    />
-  );
   const [types, setTypes] = useState<string[]>(Object.keys(LIVE_EVENTS));
   const [lead, setLead] = useState("");
   // Uma linha por pessoa; ao filtrar um lead, mostra a jornada inteira, com as repetições.
@@ -3590,6 +3630,7 @@ function LiveFeed({ events, offers }: { events: LiveEvent[]; offers: { id: strin
     types.includes(e.event),
   );
   const counts = (k: string) => people.filter((e) => e.event === k && (!lead || e.lead === lead)).length;
+  const leadName = lead && events.find((e) => e.lead === lead && e.name)?.name;
   const when = (t: string) => {
     const m = t.match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
     return m ? `${m[3]}/${m[2]} ${m[4]}:${m[5]}:${m[6] ?? "00"}` : t;
@@ -3618,99 +3659,151 @@ function LiveFeed({ events, offers }: { events: LiveEvent[]; offers: { id: strin
         ))}
         {lead && (
           <button className="u-live-chip lead on" onClick={() => setLead("")}>
-            Lead {lead} <X size={13} />
+            Lead {leadName ? `${leadName} · ${lead}` : lead} <X size={13} />
           </button>
         )}
+        <div className="u-live-cols" ref={colsRef}>
+          <button className="u-button" aria-expanded={colsOpen} onClick={() => setColsOpen(!colsOpen)}>
+            <SlidersHorizontal size={15} />
+            Colunas
+            {cols.hidden.length > 0 && ` (${visible.length} de ${LIVE_COLS.length})`}
+          </button>
+          {colsOpen && (
+            <div className="u-live-cols-menu" role="group" aria-label="Colunas do Ao vivo">
+              {LIVE_COLS.map((c) => {
+                const on = !cols.hidden.includes(c.key);
+                return (
+                  <label key={c.key}>
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      disabled={on && visible.length === 1}
+                      onChange={() => toggleCol(c.key)}
+                    />
+                    {c.key === "placement" ? "Posicionamento" : c.label}
+                  </label>
+                );
+              })}
+              <button className="u-text-button" onClick={() => saveCols(LIVE_COLS_DEFAULT)}>
+                Voltar ao padrão
+              </button>
+            </div>
+          )}
+        </div>
       </div>
       {shown.length ? (
         <div className="u-table-wrap">
-          <table className="u-live-table" style={{ width: widths.reduce((a, b) => a + b, 0) }}>
+          <table className="u-live-table" style={{ width: visible.reduce((a, c) => a + cols.widths[c.key], 0) }}>
             <colgroup>
-              {widths.map((w, i) => (
-                <col key={i} style={{ width: w }} />
+              {visible.map((c) => (
+                <col key={c.key} style={{ width: cols.widths[c.key] }} />
               ))}
             </colgroup>
             <thead>
               <tr>
-                <th>Oferta{grip(0)}</th>
-                <th>Quando{grip(1)}</th>
-                <th>Evento{grip(2)}</th>
-                <th>Lead{grip(3)}</th>
-                <th title="Tempo com a página visível na tela (não conta app em segundo plano)">Tempo{grip(4)}</th>
-                <th title="Até onde rolou a página">Rolou{grip(5)}</th>
-                <th>Campanha{grip(6)}</th>
-                <th>Conjunto{grip(7)}</th>
-                <th>Criativo{grip(8)}</th>
-                <th>Posic.{grip(9)}</th>
-                <th aria-label="Gravação" />
+                {visible.map((c) => (
+                  <th key={c.key} title={c.help} aria-label={c.label}>
+                    {c.key !== "recording" && c.label}
+                    <span
+                      className="u-live-grip"
+                      role="separator"
+                      aria-orientation="vertical"
+                      title="Arraste para ajustar a largura · duplo clique volta ao padrão"
+                      onPointerDown={(e) => startResize(c.key, e)}
+                      onDoubleClick={() => saveCols({ ...cols, widths: LIVE_COLS_DEFAULT.widths })}
+                    />
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
               {shown.map((e, i) => (
                 <tr key={i} className="u-live-row" style={offerStyle(e.offer_id)}>
-                  <td className="u-live-offer-name" title={e.offer}>{e.offer || "—"}</td>
-                  <td className="u-live-when">{when(e.timestamp)}</td>
-                  <td>
-                    <span
-                      className={`u-live-tag ${LIVE_EVENTS[e.event]?.cls ?? ""} ${e.checkout?.includes("App") ? "app" : ""}`}
-                      title={e.checkout ? `Entrou no checkout: ${e.checkout}` : undefined}
-                    >
-                      {e.checkout ? `Checkout · ${e.checkout}` : (LIVE_EVENTS[e.event]?.label ?? e.event)}
-                      {e.value ? ` · ${money(e.value)}` : ""}
-                    </span>
-                    {e.times > 1 && (
-                      <span className="u-live-times" title={`Esta pessoa entrou ${e.times} vezes; conta como 1. Clique no lead para ver todas.`}>
-                        {e.times}×
+                  {shows("offer") && (
+                    <td className="u-live-offer-name" title={e.offer}>{e.offer || "—"}</td>
+                  )}
+                  {shows("when") && (
+                    <td className="u-live-when">{when(e.timestamp)}</td>
+                  )}
+                  {shows("event") && (
+                    <td>
+                      <span
+                        className={`u-live-tag ${LIVE_EVENTS[e.event]?.cls ?? ""} ${e.checkout?.includes("App") ? "app" : ""}`}
+                        title={e.checkout ? `Entrou no checkout: ${e.checkout}` : undefined}
+                      >
+                        {e.checkout ? `Checkout · ${e.checkout}` : (LIVE_EVENTS[e.event]?.label ?? e.event)}
+                        {e.value ? ` · ${money(e.value)}` : ""}
                       </span>
-                    )}
-                  </td>
-                  <td>
-                    {e.lead ? (
-                      <button
-                        className="u-live-lead"
-                        style={leadStyle(e.lead)}
-                        title="Ver só a jornada deste lead"
-                        onClick={() => setLead(lead === e.lead ? "" : e.lead)}
-                      >
-                        {e.lead}
-                      </button>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                  <td className="u-live-num" title={e.stay ? "Tempo com a página na tela" : e.event === "page_view" ? "Ainda na página ou saída não registrada" : undefined}>
-                    {e.stay ? duration(e.stay.seconds) : e.event === "page_view" ? "—" : ""}
-                  </td>
-                  <td className="u-live-num">
-                    {e.stay ? (
-                      e.stay.offer ? (
-                        <span className="u-live-offer" title={`Chegou na oferta · rolou ${e.stay.scroll}%`}>oferta</span>
+                      {e.times > 1 && (
+                        <span className="u-live-times" title={`Esta pessoa entrou ${e.times} vezes; conta como 1. Clique no lead para ver todas.`}>
+                          {e.times}×
+                        </span>
+                      )}
+                    </td>
+                  )}
+                  {shows("lead") && (
+                    <td>
+                      {e.lead ? (
+                        <button
+                          className={`u-live-lead ${e.name ? "named" : ""}`}
+                          style={leadStyle(e.lead)}
+                          title={`${e.name ? `Lead ${e.lead} · ` : ""}Ver só a jornada deste lead`}
+                          onClick={() => setLead(lead === e.lead ? "" : e.lead)}
+                        >
+                          {e.name || e.lead}
+                        </button>
                       ) : (
-                        `${e.stay.scroll}%`
-                      )
-                    ) : e.event === "page_view" ? "—" : ""}
-                  </td>
-                  <td title={e.campaign}>{e.campaign || "—"}</td>
-                  <td title={e.adset}>{e.adset || "—"}</td>
-                  <td title={e.ad}>{e.ad || "—"}</td>
-                  <td title={e.placement ? e.placement.replace(/_/g, " ") : undefined}>
-                    {e.placement ? shortPlacement(e.placement) : "—"}
-                  </td>
-                  <td>
-                    {e.lead ? (
-                      <a
-                        className="u-live-rec"
-                        href={clarityLink(e.lead)}
-                        target="_blank"
-                        rel="noreferrer"
-                        title="Abrir a gravação desta pessoa no Clarity"
-                      >
-                        <Video size={15} aria-label="Ver gravação" />
-                      </a>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
+                        "—"
+                      )}
+                    </td>
+                  )}
+                  {shows("time") && (
+                    <td className="u-live-num" title={e.stay ? "Tempo com a página na tela" : e.event === "page_view" ? "Ainda na página ou saída não registrada" : undefined}>
+                      {e.stay ? duration(e.stay.seconds) : e.event === "page_view" ? "—" : ""}
+                    </td>
+                  )}
+                  {shows("scroll") && (
+                    <td className="u-live-num">
+                      {e.stay ? (
+                        e.stay.offer ? (
+                          <span className="u-live-offer" title={`Chegou na oferta · rolou ${e.stay.scroll}%`}>oferta</span>
+                        ) : (
+                          `${e.stay.scroll}%`
+                        )
+                      ) : e.event === "page_view" ? "—" : ""}
+                    </td>
+                  )}
+                  {shows("campaign") && (
+                    <td title={e.campaign}>{e.campaign || "—"}</td>
+                  )}
+                  {shows("adset") && (
+                    <td title={e.adset}>{e.adset || "—"}</td>
+                  )}
+                  {shows("ad") && (
+                    <td title={e.ad}>{e.ad || "—"}</td>
+                  )}
+                  {shows("placement") && (
+                    <td title={e.placement ? e.placement.replace(/_/g, " ") : undefined}>
+                      {e.placement ? shortPlacement(e.placement) : "—"}
+                    </td>
+                  )}
+                  {shows("recording") && (
+                    <td>
+                      {e.lead ? (
+                        <a
+                          className="u-live-rec"
+                          href={clarityLink(e.lead)}
+                          target="_blank"
+                          rel="noreferrer"
+                          title="Abrir a gravação desta pessoa no Clarity"
+                        >
+                          <Video size={15} aria-label="Ver gravação" />
+                        </a>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

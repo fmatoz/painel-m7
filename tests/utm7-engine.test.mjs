@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { livePerPerson } from "../src/lib/utm7-live.mjs";
-import { addWhatsappClicks, buildDashboard, labelCheckouts, markHybridPage, mergeUpsells, number, dateKey, META_TAX_FACTOR } from "../src/lib/utm7-engine.mjs";
+import { addWhatsappClicks, buildDashboard, labelCheckouts, markHybridPage, mergeUpsells, nameLeads, number, dateKey, META_TAX_FACTOR } from "../src/lib/utm7-engine.mjs";
 const taxed = (n) => n * META_TAX_FACTOR;
 const cid = "120255050101070580",
   sid = "120255050101080580",
@@ -694,4 +694,37 @@ test("Ao vivo mostra em qual checkout a pessoa entrou", () => {
   assert.deepEqual(out.totals, data.totals);
   const mine = livePerPerson(out.live).filter((x) => x.lead === "A" && x.event === "initiate_checkout");
   assert.deepEqual(mine.map((x) => [x.checkout, x.times]), [["App R$ 67 + PDF R$ 37", 2]]);
+});
+
+test("live shows only the first name, on every event of the same lead", () => {
+  const at = (n) => `2026-12-30 10:0${n}:00`;
+  const sheet = { valueRanges: [
+    { range: "tracking!A1:T9", values: [
+      ["event", "event_id", "click_id", "timestamp"],
+      ["page_view", "page_view_a__vid_browser-0001", "click-a", at(1)],
+      ["page_view", "page_view_b__vid_browser-0002", "click-b", at(2)],
+    ] },
+    { range: "vendas!A1:AI9", values: [
+      ["event", "click_id", "timestamp", "customer_name"],
+      ["pix_gerado", "click-a", at(3), "MARIA DE SOUZA"],
+      ["purchase", "click-a", at(4), "MARIA DE SOUZA"],
+      ["pix_gerado", "unknown", at(5), "ângela lima"],
+      ["pix_gerado", "unknown", at(6), "123"],
+    ] },
+  ] };
+  // Códigos de lead calculados pelo próprio motor, para garantir que o nó usa o mesmo hash.
+  const code = (id) => {
+    let h = 2166136261;
+    for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    return (h >>> 0).toString(36).toUpperCase().padStart(6, "0").slice(-6);
+  };
+  const [a, b, u] = [code("browser-0001"), code("browser-0002"), code("unknown")];
+  const e = (n, event, lead) => ({ event, timestamp: at(n), lead });
+  const data = { totals: { purchases: 1 }, live: [
+    e(6, "pix_gerado", u), e(5, "pix_gerado", ""), e(4, "purchase", a), e(3, "pix_gerado", a), e(2, "page_view", b), e(1, "page_view", a),
+  ] };
+  const out = nameLeads(sheet, data);
+  assert.deepEqual(out.live.map((x) => x.name), [undefined, "Ângela", "Maria", "Maria", undefined, "Maria"]);
+  assert.deepEqual(out.totals, data.totals);
+  assert.ok(!JSON.stringify(out).toLowerCase().includes("souza"));
 });

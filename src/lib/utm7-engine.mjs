@@ -879,6 +879,51 @@ export function labelCheckouts(sheet, data) {
 }
 
 /**
+ * Põe o primeiro nome de quem gerou Pix ou comprou em todos os eventos desse lead no Ao vivo,
+ * inclusive nas visitas anteriores. Só o primeiro nome sai daqui. Roda por último, com os leads prontos.
+ */
+export function nameLeads(sheet, data) {
+  const ranges = sheet?.valueRanges ?? [];
+  const rows = (name) => sheetRows(ranges.find((r) => r.range.replace(/'/g, "").startsWith(name + "!")));
+  const first = (s) => {
+    const w = String(s ?? "").trim().split(/\s+/)[0].toLocaleLowerCase("pt-BR");
+    return /^\p{L}[\p{L}'’-]+$/u.test(w) ? w[0].toLocaleUpperCase("pt-BR") + w.slice(1, 20) : "";
+  };
+  // Mesmo código de 6 letras do Ao vivo (leadCode em buildDashboard).
+  const code = (id) => {
+    let h = 2166136261;
+    for (const c of String(id)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    return (h >>> 0).toString(36).toUpperCase().padStart(6, "0").slice(-6);
+  };
+  const sales = rows("vendas").filter((r) => /^(pix_gerado|purchase)$/i.test(r.event) && first(r.customer_name));
+  const clicks = new Set(sales.map((r) => r.click_id).filter((c) => c && c !== "unknown"));
+  const browserOf = new Map();
+  for (const r of rows("tracking")) {
+    const browser = clicks.has(r.click_id) && String(r.event_id).match(/__vid_([A-Za-z0-9_-]{8,100})$/)?.[1];
+    if (browser) browserOf.set(r.click_id, browser);
+  }
+  const exact = new Map(); // o próprio pagamento
+  const byLead = new Map(); // as outras linhas da mesma pessoa; vale o nome mais recente
+  for (const r of sales.sort((a, b) => String(a.timestamp).localeCompare(String(b.timestamp)))) {
+    const name = first(r.customer_name);
+    const key = `${String(r.event).toLowerCase()}|${r.timestamp}`;
+    exact.set(key, exact.has(key) && exact.get(key) !== name ? "" : name);
+    if (clicks.has(r.click_id)) byLead.set(code(browserOf.get(r.click_id) || r.click_id), name);
+  }
+  for (const e of [...(data.live ?? [])].reverse()) {
+    const name = exact.get(`${e.event}|${e.timestamp}`);
+    if (name && e.lead) byLead.set(e.lead, name);
+  }
+  return {
+    ...data,
+    live: (data.live ?? []).map((e) => {
+      const name = exact.get(`${e.event}|${e.timestamp}`) || (e.lead && byLead.get(e.lead));
+      return name ? { ...e, name } : e;
+    }),
+  };
+}
+
+/**
  * Oferta dos Guias de Cor na resposta do WhatsApp (quem já comprou o Corte Mapeado): põe no Ao vivo
  * o clique no link, o checkout e troca o rótulo da venda. Não entra em totais nem em campanhas.
  * O link leva ?c=<código do payment_id>; com ele, o clique mostra o mesmo lead da primeira compra.

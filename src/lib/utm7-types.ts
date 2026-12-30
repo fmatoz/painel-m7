@@ -132,6 +132,8 @@ export type DashboardData = {
     offer?: string;
     placement: string;
     lead: string;
+    /** Primeiro nome; só existe depois que a pessoa gera Pix ou compra. */
+    name?: string;
     value?: number;
     /** Só em initiate_checkout: qual checkout abriu, ex.: "PDF R$ 37" ou "App R$ 67". */
     checkout?: string;
