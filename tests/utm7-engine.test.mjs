@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildDashboard, mergeUpsells, number, dateKey, META_TAX_FACTOR } from "../src/lib/utm7-engine.mjs";
+import { buildDashboard, markHybridPage, mergeUpsells, number, dateKey, META_TAX_FACTOR } from "../src/lib/utm7-engine.mjs";
 const taxed = (n) => n * META_TAX_FACTOR;
 const cid = "120255050101070580",
   sid = "120255050101080580",
@@ -578,4 +578,47 @@ test("venda dos Guias de Cor soma no Corte Mapeado, sem atribuição de campanha
   assert.equal(run([], [guias], { offers: [corte, propria] }).live[0].offer, "Guias de Cor");
   // Sem o produto principal cadastrado, continua fora.
   assert.equal(run([], [guias], { offers: [offer] }).totals.purchases, 0);
+});
+
+test("página híbrida aparece no nome da oferta sem mudar os totais", () => {
+  const sheet = (tracking, vendas) => ({
+    valueRanges: [
+      { range: "tracking!A1:T9", values: [["event", "click_id", "page_url", "timestamp"], ...tracking] },
+      { range: "vendas!A1:AI9", values: [["event", "click_id", "timestamp"], ...vendas] },
+    ],
+  });
+  const app = "https://www.cortemapeado.site/app/?utm_source=ig";
+  const home = "https://www.cortemapeado.site/?utm_source=ig";
+  const s = sheet(
+    [
+      ["page_view", "a", app, "2026-12-30 07:53:47"],
+      ["page_view", "b", home, "2026-12-30 08:00:00"],
+      ["page_view", "c", app, "2026-12-30 09:00:00"],
+      ["page_view", "c", home, "2026-12-30 09:10:00"],
+      ["page_view", "d", app, "2026-12-29 10:00:00"],
+    ],
+    [
+      ["purchase", "a", "2026-12-30 07:55:59"],
+      ["purchase", "b", "2026-12-30 08:05:00"],
+      ["purchase", "c", "2026-12-30 09:15:00"],
+      ["purchase", "d", "2026-12-29 10:05:00"],
+    ],
+  );
+  const ev = (event, timestamp) => ({ event, timestamp, offer: "CM", offer_id: "x" });
+  const data = {
+    totals: { purchases: 4 },
+    live: [
+      ev("page_view", "2026-12-30 07:53:47"),
+      ev("purchase", "2026-12-30 07:55:59"),
+      ev("purchase", "2026-12-30 08:05:00"),
+      ev("purchase", "2026-12-30 09:15:00"),
+      ev("purchase", "2026-12-29 10:05:00"),
+    ],
+    recentSales: [{ timestamp: "2026-12-30 07:55:59", offer: "CM" }],
+  };
+  const out = markHybridPage(s, data);
+  assert.deepEqual(out.live.map((e) => e.offer), ["Híbrida · CM", "Híbrida · CM", "CM", "CM", "CM"]);
+  assert.equal(out.live[1].offer_id, "x");
+  assert.equal(out.recentSales[0].offer, "Híbrida · CM");
+  assert.deepEqual(out.totals, data.totals);
 });

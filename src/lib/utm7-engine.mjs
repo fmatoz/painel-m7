@@ -809,3 +809,42 @@ export function mergeUpsells(sheet, offers) {
     }),
   };
 }
+
+/**
+ * Página híbrida (/app/, com PDF e aplicativo juntos desde 29/12/2026 17h12): identifica no nome
+ * da oferta o que veio dela, no Ao vivo e em Últimas vendas. Só muda o texto mostrado.
+ * Roda num nó próprio do n8n, depois de buildDashboard.
+ */
+export function markHybridPage(sheet, data) {
+  const since = "2026-12-29 17:12";
+  const label = "Híbrida · ";
+  const ranges = sheet?.valueRanges ?? [];
+  const rows = (name) => sheetRows(ranges.find((r) => r.range.replace(/'/g, "").startsWith(name + "!")));
+  const at = (r) => String(r.timestamp || r.data || "").replace("T", " ");
+  const isHybrid = (r) => at(r) >= since && /^https?:\/\/[^/]+\/app\/?(?:[?#]|$)/.test(r.page_url ?? "");
+  const visits = new Map(); // click_id -> páginas vistas, para saber de qual delas saiu a venda
+  const marked = new Set();
+  for (const r of rows("tracking")) {
+    if (!r.page_url) continue;
+    const hybrid = isHybrid(r);
+    if (r.click_id) {
+      if (!visits.has(r.click_id)) visits.set(r.click_id, []);
+      visits.get(r.click_id).push({ at: at(r), hybrid });
+    }
+    const event = r.event || String(r.event_id ?? "").match(/^(page_view|initiate_checkout)_/)?.[1];
+    if (hybrid) marked.add(`${event}|${at(r)}`);
+  }
+  for (const r of rows("vendas")) {
+    const last = (visits.get(r.click_id) ?? [])
+      .filter((v) => v.at <= at(r))
+      .reduce((a, b) => (a && a.at > b.at ? a : b), null);
+    if (last?.hybrid) marked.add(`${r.event}|${at(r)}`);
+  }
+  const mark = (event) => (e) =>
+    marked.has(`${event ?? e.event}|${at(e)}`) ? { ...e, offer: label + e.offer } : e;
+  return {
+    ...data,
+    live: (data.live ?? []).map(mark()),
+    recentSales: (data.recentSales ?? []).map(mark("purchase")),
+  };
+}
