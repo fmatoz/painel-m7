@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildDashboard, number, dateKey, META_TAX_FACTOR } from "../src/lib/utm7-engine.mjs";
+import { buildDashboard, mergeUpsells, number, dateKey, META_TAX_FACTOR } from "../src/lib/utm7-engine.mjs";
 const taxed = (n) => n * META_TAX_FACTOR;
 const cid = "120255050101070580",
   sid = "120255050101080580",
@@ -547,4 +547,35 @@ test("a refund on a later day lowers that day's profit and leaves the sale day a
   assert.equal(refundDay.totals.purchases, 0);
   assert.equal(refundDay.totals.refunds, 1);
   assert.ok(Math.abs(refundDay.totals.profit + 14.97) < 1e-9);
+});
+
+test("venda dos Guias de Cor soma no Corte Mapeado, sem atribuição de campanha", () => {
+  const corte = { ...offer, id: "corte", name: "CM", tracking_names: ["Corte Mapeado"] };
+  const guias = sale({
+    payment_id: "guias1",
+    click_id: "click-wpp",
+    product_title: "Guias de Cor",
+    checkout_title: "Tinta Mapeada + Paleta Mapeada - os 2 guias de cor",
+    value_gross: "19,9",
+    fee_value: "1,8",
+    utm_source: "whatsapp",
+    utm_medium: "pos_compra",
+    utm_campaign: "tintamapeada",
+  });
+  const run = (_, sales, { offers }) =>
+    buildDashboard(
+      mergeUpsells({ valueRanges: [range("tracking", []), range("vendas", sales)] }, offers),
+      { offers },
+      request,
+    );
+  const d = run([], [guias], { offers: [offer, corte] });
+  assert.equal(d.totals.purchases, 1);
+  assert.ok(Math.abs(d.totals.profit - 18.1) < 1e-9);
+  assert.equal(d.live[0].offer, "CM");
+  assert.equal(d.quality.unattributedPurchases, 1);
+  // Com oferta própria cadastrada, ela tem prioridade.
+  const propria = { ...offer, id: "guias", name: "Guias de Cor", tracking_names: [] };
+  assert.equal(run([], [guias], { offers: [corte, propria] }).live[0].offer, "Guias de Cor");
+  // Sem o produto principal cadastrado, continua fora.
+  assert.equal(run([], [guias], { offers: [offer] }).totals.purchases, 0);
 });

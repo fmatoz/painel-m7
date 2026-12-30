@@ -778,3 +778,34 @@ export function whatsappRecovery(sheet, request) {
     revenue,
   };
 }
+
+/**
+ * Upsell sem oferta própria no cadastro: a venda passa a somar na oferta do produto principal.
+ * Roda num nó próprio do n8n, antes de buildDashboard; não altera a planilha.
+ */
+export function mergeUpsells(sheet, offers) {
+  const upsells = {
+    "guias de cor": ["Corte Mapeado", "Corte Mapeado - 36 cortes em alta, passo a passo"],
+  };
+  const key = (s) => String(s ?? "").trim().toLowerCase();
+  const own = new Set((offers ?? []).filter((o) => o.active).flatMap((o) => [o.name, ...(o.tracking_names ?? [])]).map(key));
+  return {
+    ...sheet,
+    valueRanges: (sheet?.valueRanges ?? []).map((range) => {
+      const headers = range.values?.[0] ?? [];
+      const product = headers.indexOf("product_title");
+      const checkout = headers.indexOf("checkout_title");
+      if (!/^'?vendas'?!/.test(range.range) || product < 0 || checkout < 0) return range;
+      return {
+        ...range,
+        values: range.values.map((row, i) => {
+          const main = upsells[key(row[product])];
+          if (!i || !main || own.has(key(row[product])) || own.has(key(row[checkout]))) return row;
+          const copy = [...row];
+          [copy[product], copy[checkout]] = main;
+          return copy;
+        }),
+      };
+    }),
+  };
+}

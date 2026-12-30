@@ -193,6 +193,14 @@ if(out.response?.ok&&data&&typeof data==='object')data.whatsapp=whatsappRecovery
 return [{json:out}];`,
 );
 
+// Upsell sem oferta própria soma no produto principal antes do cálculo do funil.
+const upsells = code(
+  "upsells",
+  "Juntar upsell à oferta principal",
+  pick("mergeUpsells") +
+    `\nreturn [{json:mergeUpsells($input.first().json,${ref(db)}.response.data?.offers)}];`,
+);
+
 function metaGet(id, name, suffix, query, paginate = false) {
   const options = {
     response: { response: { neverError: true, responseFormat: "json" } },
@@ -489,7 +497,8 @@ connect(route, sheets, 0);
 connect(route, listAccounts, 5);
 connect(listAccounts, accountReports);
 connect(accountReports, sheets);
-connect(sheets, aggregate);
+connect(sheets, upsells);
+connect(upsells, aggregate);
 connect(aggregate, whatsapp);
 connect(whatsapp, respond);
 connect(route, account, 1);
@@ -542,6 +551,7 @@ const samples = {
   dispatch: { response: { ok: false, status: 403 } },
   choose: { route: 4, response: { ok: false, status: 403 } },
   route: { route: 4, response: { ok: false, status: 403 } },
+  upsells: { valueRanges: [] },
   aggregate: { response: { ok: true, data: {} } },
   whatsapp: { response: { ok: true, data: {} } },
   save: { response: { ok: true, data: {} } },
@@ -565,7 +575,7 @@ for (const l of links)
 sdk +=
   "\n.group('Acesso privado',[normalize,authenticate,identify,dispatch,choose,route],{description:'Valida sessão própria na VPS antes de consultar dados, sem dependência do Supabase.'})";
 sdk +=
-  "\n.group('Sheets e atribuição',[sheets,aggregate,whatsapp],{description:'Lê tracking e vendas, elimina testes e duplicatas e calcula o funil por anúncio.'})";
+  "\n.group('Sheets e atribuição',[sheets,upsells,aggregate,whatsapp],{description:'Lê tracking e vendas, elimina testes e duplicatas e calcula o funil por anúncio.'})";
 // The Meta nodes have several exits to "pack", which n8n does not accept as a group.
 sdk +=
   "\n.group('Orçamento com confirmação',[liveBudget,checkBudget,budgetRoute,postBudget,budgetResult,audit,finishBudget],{description:'Confere conta, valor atual e confirmação; aplica orçamento e registra resultado sem mudar status.'})\n.group('Veiculação com confirmação',[liveStatus,checkStatus,statusRoute,postStatus,statusResult,statusAudit,finishStatus],{description:'Confere item, conta, estado atual e pais antes de ativar ou pausar, com auditoria privada.'});\n";
