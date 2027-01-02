@@ -673,6 +673,35 @@ test("clique na oferta do WhatsApp entra no Ao vivo com o lead da primeira compr
   assert.equal(addWhatsappClicks(sheet, data, { ...req, offer_id: "outra" }), data);
 });
 
+test("aplicativo por R$ 30 para clientes soma no Corte Mapeado e aparece com nome próprio no Ao vivo", () => {
+  const sheet = { valueRanges: [
+    { range: "tracking!A1:T9", values: [
+      ["event", "event_id", "click_id", "utm_source", "utm_content", "offer_name", "offer_value", "page_url", "user_agent", "timestamp"],
+      ["page_view", "page_view_a__vid_navegador9", "k1", "whatsapp", "", "App Cliente", "30", "https://x/cliente", "x", "2027-01-02 11:00:00"],
+      ["initiate_checkout", "initiate_checkout_b__vid_navegador9", "k1", "whatsapp", "", "App Cliente", "30", "https://x/cliente", "x", "2027-01-02 11:01:00"],
+    ] },
+    { range: "vendas!A1:AI9", values: [
+      ["event", "payment_id", "click_id", "utm_source", "checkout_title", "product_title", "timestamp"],
+      ["purchase", "pay9", "k1", "whatsapp", "App Cliente", "App Cliente", "2027-01-02 11:03:00"],
+    ] },
+  ] };
+  const merged = mergeUpsells(sheet, [{ name: "Corte Mapeado", active: true }]).valueRanges[1].values[1];
+  assert.deepEqual([merged[4], merged[5]], ["Corte Mapeado - 36 cortes em alta, passo a passo", "Corte Mapeado"]);
+  const data = {
+    totals: { purchases: 1 },
+    offers: [{ id: "c", name: "Corte Mapeado" }],
+    live: [{ event: "purchase", timestamp: "2027-01-02 11:03:00", offer: "Corte Mapeado", offer_id: "c", lead: "ZZZ", value: 30 }],
+  };
+  const out = labelCheckouts(sheet, addWhatsappClicks(sheet, data, { since: "2027-01-02", until: "2027-01-02" }));
+  assert.deepEqual(out.live.map((e) => [e.event, e.offer, e.campaign, e.checkout]), [
+    ["purchase", "Já é cliente · Aplicativo", "WhatsApp · oferta de R$ 30", undefined],
+    ["initiate_checkout", "Já é cliente · Aplicativo", "WhatsApp · oferta de R$ 30", "App R$ 30"],
+    ["whatsapp_click", "Já é cliente · Aplicativo", "WhatsApp · oferta de R$ 30", undefined],
+  ]);
+  assert.equal(new Set(out.live.map((e) => e.lead)).size, 1);
+  assert.deepEqual(out.totals, data.totals);
+});
+
 test("Ao vivo mostra em qual checkout a pessoa entrou", () => {
   const T = ["event", "event_id", "offer_name", "offer_value", "timestamp"];
   const at = (n) => `2026-12-30 09:0${n}:00`;
