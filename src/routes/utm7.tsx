@@ -60,7 +60,7 @@ import { toast } from "sonner";
 import { ALL_ACCOUNTS, staleAccounts, syncFailure, type SyncFailure } from "@/lib/utm7-sync.mjs";
 import { useUtm7Auth, Utm7Login } from "@/hooks/use-utm7-auth";
 import { utm7Api } from "@/lib/utm7-api";
-import { livePerPerson } from "@/lib/utm7-live.mjs";
+import { isUpsell, liveKind, livePerPerson } from "@/lib/utm7-live.mjs";
 import { bulkBudgetTargets, runBulkOperations, type BulkResult } from "@/lib/utm7-bulk.mjs";
 import {
   funnelGeometry,
@@ -3493,6 +3493,7 @@ function BudgetForm({
 const LIVE_EVENTS = {
   page_view: { label: "Page view", cls: "pv" },
   initiate_checkout: { label: "Checkout (IC)", cls: "ic" },
+  upsell_checkout: { label: "Checkout upsell", cls: "up" },
   pix_gerado: { label: "Pix gerado", cls: "pix" },
   purchase: { label: "Venda", cls: "sale" },
   whatsapp_click: { label: "Clique WhatsApp", cls: "wa" },
@@ -3627,9 +3628,9 @@ function LiveFeed({ events, offers }: { events: LiveEvent[]; offers: { id: strin
   // Uma linha por pessoa; ao filtrar um lead, mostra a jornada inteira, com as repetições.
   const people = livePerPerson(events);
   const shown = (lead ? events.filter((e) => e.lead === lead).map((e) => ({ ...e, times: 1 })) : people).filter((e) =>
-    types.includes(e.event),
+    types.includes(liveKind(e)),
   );
-  const counts = (k: string) => people.filter((e) => e.event === k && (!lead || e.lead === lead)).length;
+  const counts = (k: string) => people.filter((e) => liveKind(e) === k && (!lead || e.lead === lead)).length;
   const leadName = lead && events.find((e) => e.lead === lead && e.name)?.name;
   const when = (t: string) => {
     const m = t.match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
@@ -3728,10 +3729,19 @@ function LiveFeed({ events, offers }: { events: LiveEvent[]; offers: { id: strin
                   {shows("event") && (
                     <td>
                       <span
-                        className={`u-live-tag ${LIVE_EVENTS[e.event]?.cls ?? ""} ${e.checkout?.includes("App") ? "app" : ""}`}
-                        title={e.checkout ? `Entrou no checkout: ${e.checkout}` : undefined}
+                        className={`u-live-tag ${LIVE_EVENTS[liveKind(e)]?.cls ?? ""} ${e.checkout?.includes("App") ? "app" : ""}`}
+                        title={
+                          isUpsell(e)
+                            ? `Upsell: já é cliente e veio da oferta do WhatsApp${e.checkout ? ` · checkout ${e.checkout}` : ""}`
+                            : e.checkout
+                              ? `Entrou no checkout: ${e.checkout}`
+                              : undefined
+                        }
                       >
-                        {e.checkout ? `Checkout · ${e.checkout}` : (LIVE_EVENTS[e.event]?.label ?? e.event)}
+                        {e.checkout
+                          ? `${liveKind(e) === "upsell_checkout" ? "Checkout upsell" : "Checkout"} · ${e.checkout}`
+                          : (LIVE_EVENTS[liveKind(e)]?.label ?? e.event)}
+                        {isUpsell(e) && (e.event === "pix_gerado" || e.event === "purchase") ? " upsell" : ""}
                         {e.value ? ` · ${money(e.value)}` : ""}
                       </span>
                       {e.times > 1 && (

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { livePerPerson } from "../src/lib/utm7-live.mjs";
+import { liveKind, livePerPerson } from "../src/lib/utm7-live.mjs";
 
 const ev = (event, lead, timestamp, stay) => ({ event, lead, timestamp, ...(stay ? { stay } : {}) });
 
@@ -38,4 +38,20 @@ test("a mesma pessoa em duas ofertas aparece uma vez em cada", () => {
     offer_id,
   }));
   assert.deepEqual(livePerPerson(rows).map((e) => [e.offer_id, e.times]), [["corte", 1], ["tinta", 2]]);
+});
+
+test("checkout de upsell fica separado dos checkouts do PDF e do aplicativo", () => {
+  const e = (min, offer, checkout, lead) => ({
+    event: "initiate_checkout", offer, offer_id: "corte", checkout, lead, timestamp: `2027-01-02 11:${min}:00`,
+  });
+  const out = livePerPerson([
+    e(15, "Já é cliente · Aplicativo", "App R$ 30", "A"),
+    e(12, "App Corte Mapeado", "App R$ 67", "B"),
+    e(10, "Corte Mapeado", "PDF R$ 37", "A"),
+  ]);
+  assert.deepEqual(out.map((x) => [liveKind(x), x.checkout, x.times]), [
+    ["upsell_checkout", "App R$ 30", 1],
+    ["initiate_checkout", "App R$ 67", 1],
+    ["initiate_checkout", "PDF R$ 37", 1],
+  ]);
 });

@@ -1,3 +1,9 @@
+/** Oferta para quem já é cliente (upsell pelo WhatsApp): addWhatsappClicks põe esse nome na oferta. */
+export const isUpsell = (e) => /^Já é cliente · /.test(e.offer ?? "");
+
+/** Tipo usado nos filtros do Ao vivo: o checkout de upsell fica separado do checkout dos anúncios. */
+export const liveKind = (e) => (e.event === "initiate_checkout" && isUpsell(e) ? "upsell_checkout" : e.event);
+
 /**
  * Ao vivo por pessoa: cada lead aparece uma vez por dia e oferta em page view, checkout (IC) e clique no WhatsApp,
  * a mesma regra dos totais. Fica a primeira entrada, com quantas vezes repetiu e o maior
@@ -7,7 +13,7 @@ export function livePerPerson(events) {
   const groups = new Map();
   const keyOf = (e) =>
     e.lead && ["page_view", "initiate_checkout", "whatsapp_click"].includes(e.event)
-      ? `${e.event}|${e.offer_id ?? ""}|${e.lead}|${String(e.timestamp).slice(0, 10)}`
+      ? `${liveKind(e)}|${e.offer_id ?? ""}|${e.lead}|${String(e.timestamp).slice(0, 10)}`
       : null;
   for (const e of events) {
     const key = keyOf(e);

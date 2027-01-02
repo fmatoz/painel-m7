@@ -2873,6 +2873,10 @@ body:has(.utm7-app[data-u-theme="dark"]) [data-sonner-toast][data-type="error"] 
 .utm7-app[data-u-theme="light"] .u-live-tag.ic.app{color:#fff}
 .u-live-tag.pix,.u-live-chip.pix.on{color:#f5c26b}
 .u-live-tag.sale,.u-live-chip.sale.on{color:var(--u-positive)}
+.u-live-chip.up.on{color:#c4a1ff}
+.u-live-tag.up{background:#c4a1ff;color:#1a1030}
+.utm7-app[data-u-theme="light"] .u-live-chip.up.on{color:#7c3aed}
+.utm7-app[data-u-theme="light"] .u-live-tag.up{background:#7c3aed;color:#fff}
 .u-live-tag.wa,.u-live-chip.wa.on{color:#2dd4bf}
 .utm7-app[data-u-theme="light"] :is(.u-live-tag.wa,.u-live-chip.wa.on){color:#0f766e}
 .u-live-tag.sale{background:color-mix(in srgb,var(--u-positive) 15%,transparent)}
